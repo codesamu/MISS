@@ -39,6 +39,27 @@ zwei Servos. Die Anwendung läuft direkt auf dem SPI-Display, auch ohne Desktop.
    oder einer Box über dem Rand darf kein Sortierzyklus beginnen.
    Mit **Strg+C** beenden.
 
+## Fehlalarme untersuchen
+
+Zuerst den laufenden Kamerabetrieb mit **Strg+C** beenden. Im Ordner
+`~/MISS/Final` den geführten Test mit `.venv/bin/python diagnose.py` starten.
+Er verwendet die echte Kamera, das lokale Modell und die Entscheidungslogik
+der App. Er öffnet keine Servo-Pins. Die einzelnen Schritte prüfen die leere
+Platte, die weiße Dose in zwei Lagen und eine Plastikflasche zum Vergleich.
+Das Bild jeweils ruhig halten. Mit Enter starten oder mit `s` überspringen.
+
+Die Konsole zeigt Klasse, Konfidenz und Lage jeder Box sowie die erste
+Sortierfreigabe der jeweiligen Serie. Eine Box am Rand kann die Leerfreigabe
+blockieren. Eine Box ganz außerhalb zählt für die Sortierlogik nicht.
+Jede Serie beginnt mit neuem Zustand und endet bei der ersten Freigabe oder
+nach acht Bildern. Die Aufnahme ist eine Stichprobe. Ein sporadischer Fehler
+kann dabei ausbleiben.
+
+Die ZIP-Datei in `data/` enthält die unveränderten Kamerabilder als PNG und
+`diagnose.json` mit Zeitabständen, Boxen, Messwerten, Einstellungen und
+Modellprüfsumme. Sie bleibt lokal. Vor dem Teilen den Bildinhalt prüfen.
+Die Diagnose verändert weder das Modell noch die Schwellenwerte.
+
 ## Normalbetrieb
 
 Vor dem Start die Zuordnung der Fächer, Servowege und die freie Bewegung der
