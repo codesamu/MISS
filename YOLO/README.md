@@ -22,7 +22,7 @@ neu vergeben; die Zuordnung der Markierungen zu ihren Bildern bleibt erhalten.
 Dateinamen bekommen den bisherigen Split als Praefix, etwa `train_bild.jpg`.
 Boxen, Klassen, Lizenzen und weitere Metadaten bleiben erhalten.
 
-Der neue Export enthaelt 1741 Bilder und 4478 Markierungen fuer Plastikflaschen
+Der ursprüngliche Export enthält 1.741 Bilder und 4.478 Markierungen für Plastikflaschen
 (`plastic-bottle`) und Aludosen (` aluminum-can`). Der Zielordner heisst wie
 bisher `PET`, enthaelt aber **beide Klassen**. Die urspruenglichen Teilmengen
 werden nicht geloescht. Ein vorhandener Zielordner wird nicht ueberschrieben.
@@ -75,7 +75,24 @@ Training und Auswertung verwenden die [Ultralytics-API](https://docs.ultralytics
 
 ## Dataset und Vorbereitung
 
-Das zusammengefuehrte Dataset enthaelt 1741 Bilder und 4478 Markierungen.
+Der bereinigte Datensatz in `dataset/PET` enthält 1.514 Bilder und 2.096
+Markierungen. Die Aufteilung steht in [split.json](dataset/PET/split.json).
+Sie übernimmt die Validierungs- und Testserien aus dem Lauf `pet_wlyu7_6a`
+vollständig. Die Präfixe der Dateinamen stammen aus dem ursprünglichen Export.
+
+| Teilmenge | Bilder | Aludosen | Plastikflaschen | Bilder ohne Markierung |
+|---|---:|---:|---:|---:|
+| Training | 1.140 | 670 | 665 | 74 |
+| Validierung | 189 | 106 | 408 | 14 |
+| Test | 185 | 88 | 159 | 20 |
+| Gesamt | 1.514 | 864 | 1.232 | 108 |
+
+Von den 130 manuell entfernten Bildern wurden 12 Validierungsbilder und
+8 Testbilder wiederhergestellt. Zusätzlich zu den 110 entfernten Trainingsbildern
+entfielen 117 weitere Trainingsbilder mit mindestens acht Flaschen und ohne
+Dose. Bei diesem zusätzlichen Filter blieben alle gemischten Szenen erhalten.
+Die verbleibenden Bilder und Markierungen behalten ihre COCO-IDs.
+
 Die Markierungen stehen im COCO-Format in `_annotations.coco.json`.
 Das Training uebernimmt automatisch alle Klassen mit Markierungen und vergibt
 fortlaufende YOLO-Klassen-IDs. Leerzeichen am Rand der Klassennamen werden entfernt:
@@ -98,12 +115,17 @@ Alle vier Koordinaten werden durch die jeweilige Bildbreite bzw. Bildhoehe
 geteilt. Sie liegen damit zwischen 0 und 1. Fuer jedes markierte Objekt entsteht
 eine Zeile; Bilder ohne Markierung erhalten eine leere Labeldatei.
 
-Die Dateinamen müssen einen Zeitstempel wie `muell_20260930_181048_632`
-enthalten. Nach einer Pause von mehr als 12 Sekunden beginnt eine neue Serie.
+Bei Änderungen am Datensatz müssen Bilder, COCO-Datei und `split.json`
+zusammenpassen. Das Skript prüft, dass jedes COCO-Bild in genau einer
+Teilmenge vorkommt. Mit `python train.py --split-only` lässt sich diese
+Zuordnung vor dem Training prüfen.
+
+Für neue Datensätze ohne `split.json` müssen die Dateinamen einen Zeitstempel
+wie `muell_20260930_181048_632` enthalten. Nach einer Pause von mehr als
+12 Sekunden beginnt eine neue Serie.
 Das Skript vergleicht mit Seed 42 insgesamt 5.000 Aufteilungen ganzer Serien.
 Ziel sind etwa 80/10/10 % der Bilder und ähnliche Klassenanteile. Jede Klasse
-muss in allen drei Teilmengen vorkommen. Für die aktuellen Daten ergeben sich
-1.367 Trainingsbilder, 189 Validierungsbilder und 185 Testbilder.
+muss in allen drei Teilmengen vorkommen.
 
 | Teilmenge | Verwendung |
 | --- | --- |
@@ -130,8 +152,14 @@ unterschiedliche Ergebnisse liefern.
 | Seed | 42 | Zufallsstartwert fuer Split und Training |
 | Geraet | automatisch | Ultralytics waehlt das verfuegbare Geraet |
 
-Optimierer, Lernrate und Datenaugmentation verwenden die Standardwerte der
-installierten Ultralytics-Version.
+Für die fest montierte Kamera ist Mosaic deaktiviert. Das Training kombiniert
+dadurch keine Bilder verschiedener Plattenansichten zu einer Collage. Es dreht
+Bilder um bis zu 15°, verschiebt sie um bis zu 5 % und variiert die Größe
+um bis zu 20 %. Die HSV-Parameter sind `hsv_h=0.015` für den Farbton,
+`hsv_s=0.50` für die Sättigung und `hsv_v=0.65` für die Helligkeit.
+Diese Änderungen gelten nur für das Training. Validierungs- und Testbilder
+bleiben unverändert. Optimierer und Lernrate wählt Ultralytics wie bisher
+automatisch.
 Die konkret aufgeloesten Werte werden in `train/args.yaml` gespeichert.
 Die tatsaechlich abgeschlossenen Epochen stehen in `train/results.csv`.
 Auf der CPU kann das Training deutlich laenger dauern als auf einer GPU.

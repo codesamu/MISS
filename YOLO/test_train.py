@@ -1,5 +1,6 @@
 """Tests ohne GPU oder installierte Trainingsbibliotheken."""
 
+import json
 import sys
 import tempfile
 import unittest
@@ -47,6 +48,20 @@ class TrainingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             train.capture_time({"file_name": "unknown.jpg"})
 
+    def test_fixed_split_preserves_series_and_detects_stale_entries(self):
+        images = [{"file_name": n} for n in ("a", "b", "c", "d")]
+        path = self.root / "split.json"
+        manifest = {"train": [["a", "d"]], "val": [["c"]], "test": [["b"]]}
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = train.load_split(path, images)
+        self.assertEqual(result, {"train": [[images[0], images[3]]],
+                                  "val": [[images[2]]], "test": [[images[1]]]})
+        for group in (["a"], ["a", "b"], ["a", "unknown"], ["a", "d", "b"], []):
+            manifest["train"] = [group]
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.subTest(group=group), self.assertRaises(ValueError):
+                train.load_split(path, images)
+
     def simulate(self, *args, fail_test=False):
         data = self.run / "data.yaml"
         for part in ("train", "val", "test"):
@@ -71,6 +86,9 @@ class TrainingTests(unittest.TestCase):
         for key in ("pretrained", "resume", "amp"):
             self.assertIs(options[key], False)
         self.assertEqual((options["epochs"], options["patience"]), (200, 30))
+        for key, value in {"mosaic": 0, "close_mosaic": 0, "degrees": 15, "translate": 0.05,
+                           "scale": 0.2, "hsv_h": 0.015, "hsv_s": 0.5, "hsv_v": 0.65}.items():
+            self.assertEqual(options[key], value)
         self.assertEqual(validator.val.call_args.kwargs["split"], "test")
 
     def test_scratch_and_backup(self):

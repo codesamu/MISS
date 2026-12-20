@@ -19,6 +19,18 @@ SEED = 42
 GAP_SECONDS = 12
 PATIENCE = 30
 
+# Feste Kamera über der Sortierplatte. Keine Collagen aus mehreren Platten.
+AUGMENTATION = {
+    "mosaic": 0.0,
+    "close_mosaic": 0,
+    "degrees": 15.0,
+    "translate": 0.05,
+    "scale": 0.20,
+    "hsv_h": 0.015,
+    "hsv_s": 0.50,
+    "hsv_v": 0.65,
+}
+
 
 def capture_time(image):
     match = re.search(r"muell_(\d{8}_\d{6}_\d{3})(?!\d)", image["file_name"])
@@ -95,6 +107,27 @@ def backup_model(path):
     return backup
 
 
+def load_split(path, images):
+    """Bewahrt die ursprünglichen Serien auch nach dem Entfernen einzelner Bilder."""
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or set(manifest) != {"train", "val", "test"}:
+        raise ValueError(f"{path} muss train, val und test enthalten.")
+    by_name = {image["file_name"]: image for image in images}
+    assigned = []
+    for groups in manifest.values():
+        if not isinstance(groups, list) or not groups:
+            raise ValueError(f"Leere oder ungültige Teilmenge in {path}")
+        for group in groups:
+            if not isinstance(group, list) or not group or not all(isinstance(n, str) for n in group):
+                raise ValueError(f"Ungültige Aufnahmeserie in {path}")
+            assigned.extend(group)
+    if (len(by_name) != len(images) or len(assigned) != len(images)
+            or set(assigned) != set(by_name)):
+        raise ValueError(f"{path} muss jedes COCO-Bild genau einmal enthalten. Bitte Zuordnung prüfen.")
+    return {part: [[by_name[name] for name in group] for group in groups]
+            for part, groups in manifest.items()}
+
+
 def prepare_data():
     coco = json.loads((SOURCE / "_annotations.coco.json").read_text(encoding="utf-8"))
     used_ids = {annotation["category_id"] for annotation in coco["annotations"]}
@@ -108,16 +141,26 @@ def prepare_data():
         raise ValueError("Keine gueltigen Klassen oder unbekannte Kategorie in den Markierungen.")
     images = sorted(coco["images"], key=lambda img: img["id"])
     if len(images) < 10:
-        raise ValueError("Mindestens 10 Bilder fuer den 80/10/10-Split erforderlich.")
+        raise ValueError("Mindestens 10 Bilder für die Aufteilung erforderlich.")
     for img in images:
         if not (SOURCE / img["file_name"]).is_file():
             raise FileNotFoundError(SOURCE / img["file_name"])
 
     annotations = defaultdict(list)
+    image_ids = {image["id"] for image in images}
+    if len(image_ids) != len(images):
+        raise ValueError("Doppelte Bild-ID im COCO-Datensatz.")
     for annotation in coco["annotations"]:
+        if annotation["image_id"] not in image_ids:
+            raise ValueError(f"Markierung ohne Bild: {annotation['id']}")
         annotations[annotation["image_id"]].append(annotation)
 
-    splits = split_series(images, annotations, class_ids)
+    split_file = SOURCE / "split.json"
+    if split_file.exists():
+        splits = load_split(split_file, images)
+        print(f"Feste Aufteilung: {split_file}")
+    else:
+        splits = split_series(images, annotations, class_ids)
 
     # Jeder Aufruf bekommt einen eigenen Ordner. Originaldaten bleiben erhalten.
     (BASE / "runs").mkdir(exist_ok=True)
@@ -192,6 +235,7 @@ def main():
         data=str(data_yaml), epochs=args.epochs, imgsz=640, batch=8,
         pretrained=False, resume=False, amp=False, patience=PATIENCE,
         workers=0, seed=SEED, project=str(run), name="train", device=args.device,
+        **AUGMENTATION,
     )
     best = Path(model.trainer.best)
     validation = dict(model.metrics.results_dict)
@@ -215,7 +259,8 @@ def main():
         "- Klassen: " + ", ".join(f"{index} = {name}" for index, name in names.items()),
         f"- Maximal {args.epochs} Epochen, Early Stopping nach {PATIENCE} Epochen ohne Verbesserung",
         f"- Bildgroesse: 640, Batch: 8, Workers: 0, Seed: {SEED}, Gerät: {model.trainer.device}",
-        f"- Aufteilung nach Serien (Pause > {GAP_SECONDS} s), Ziel 80/10/10, siehe split.json",
+        "- Bildaugmentation im Training mit " + ", ".join(f"{k}={v}" for k, v in AUGMENTATION.items()),
+        "- Aufteilung nach Aufnahmeserien, genaue Bildzuordnung in split.json",
         f"- Laufzeit inklusive Test: {(time.perf_counter() - started) / 60:.1f} Minuten",
         f"- Dataset-Konfiguration: {data_yaml}",
         f"- Bestes Modell dieses Laufs: {best}",
