@@ -1,8 +1,8 @@
 # MISS auf dem Raspberry Pi
 
-Den kompletten Ordner `Final` nach `~/Final` auf dem Pi kopieren. Alle
-benötigten Projektdateien sind enthalten. Die übrigen Ordner im Repository
-werden auf dem Pi nicht gebraucht.
+Im ausgecheckten Projekt liegt das Programm unter `~/MISS/Final`. Die
+folgenden Befehle verwenden diesen Pfad. Wer nur den Ordner `Final` auf
+den Pi kopiert, kann die Skripte direkt in diesem Ordner ausführen.
 
 Ziel ist der vorhandene Aufbau mit Raspberry Pi 4, Raspberry Pi OS **64 Bit**
 (Bookworm oder Trixie), OV5647-Kamera, ST7796-Display, FT6336U-Touch und
@@ -16,9 +16,7 @@ zwei Servos. Die Anwendung läuft direkt auf dem SPI-Display, auch ohne Desktop.
    eine Internetverbindung erforderlich.
 
    ```bash
-   cd ~/Final
-   bash install.sh
-   bash start.sh --check
+   cd ~/MISS/Final && bash install.sh && bash start.sh --check
    ```
 
    Das Installationsskript holt die Systempakete über apt, legt die Umgebung
@@ -48,8 +46,7 @@ Mechanik am eigenen Aufbau prüfen. Bei erfolgreichem Modell- und Kamerastart
 fahren die Servos in die Mittelstellung. Danach sortiert die Anlage automatisch.
 
 ```bash
-cd ~/Final
-bash start.sh
+cd ~/MISS/Final && bash start.sh
 ```
 
 Zum Beenden **Strg+C** drücken. Die Anwendung fordert die Mittelstellung an
