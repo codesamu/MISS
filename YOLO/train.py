@@ -1,16 +1,98 @@
-"""COCO-Daten aufteilen und YOLO fuer Flaschen und Dosen trainieren."""
+"""YOLO26n ohne vortrainierte Gewichte auf den MISS-Aufnahmen trainieren."""
 
 import argparse
+import hashlib
 import json
 import random
+import re
 import shutil
 import tempfile
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 SOURCE = BASE / "dataset" / "PET"
+ARCHITECTURE = "yolo26n.yaml"
+SEED = 42
+GAP_SECONDS = 12
+PATIENCE = 30
+
+
+def capture_time(image):
+    match = re.search(r"muell_(\d{8}_\d{6}_\d{3})(?!\d)", image["file_name"])
+    if not match:
+        raise ValueError(f"Aufnahmezeit fehlt im Dateinamen: {image['file_name']}")
+    return datetime.strptime(match[1], "%Y%m%d_%H%M%S_%f")
+
+
+def split_series(images, annotations, class_ids):
+    """Ganze Zeitserien zuteilen und die Anzahl der Bilder pro Klasse ausgleichen."""
+    groups = []
+    previous = None
+    for image in sorted(images, key=lambda x: (capture_time(x), x["id"])):
+        current = capture_time(image)
+        if previous is None or (current - previous).total_seconds() > GAP_SECONDS:
+            groups.append([])
+        groups[-1].append(image)
+        previous = current
+
+    counts = []
+    for group in groups:
+        count = Counter(total=len(group))
+        for image in group:
+            boxes = annotations[image["id"]]
+            count.update({box["category_id"] for box in boxes})
+            count["empty"] += not boxes
+            count["multiple"] += len(boxes) > 1
+        counts.append(count)
+    if any(sum(c[key] > 0 for c in counts) < 3 for key in class_ids):
+        raise ValueError("Jede Klasse muss in mindestens drei getrennten Aufnahmeserien vorkommen.")
+
+    # Feste Zufallssuche über ganze Serien. Jedes Bild zählt pro Klasse nur einmal.
+    totals = sum(counts, Counter())
+    rng = random.Random(SEED)
+    order = list(range(len(groups)))
+    best, best_score = None, float("inf")
+    for _ in range(5000):
+        rng.shuffle(order)
+        candidate = {"train": [], "val": [], "test": []}
+        stats = {part: Counter() for part in candidate}
+        for idx in order:
+            part = "train"
+            for holdout in ("val", "test"):
+                # Ab 9 % kann auch eine knapp unter dem Ziel liegende Menge gewinnen.
+                if stats[holdout]["total"] < len(images) * 0.09:
+                    part = holdout
+                    break
+            candidate[part].append(idx)
+            stats[part].update(counts[idx])
+        if any(not c[key] for c in stats.values() for key in class_ids):
+            continue
+        score = 0
+        for part in ("val", "test"):
+            for key, total in totals.items():
+                weight = 4 if key == "total" else 0.1 if key in ("empty", "multiple") else 1
+                score += weight * (stats[part][key] / total - 0.1) ** 2
+        if score < best_score:
+            best, best_score = candidate, score
+    if best is None:
+        raise ValueError("Keine Aufteilung mit allen Klassen gefunden. Aufnahmeserien prüfen.")
+    return {part: [groups[i] for i in sorted(indices)] for part, indices in best.items()}
+
+
+def backup_model(path):
+    if not path.exists():
+        return None
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    backup = path.parent / "backups" / f"pet_{digest[:12]}.pt"
+    backup.parent.mkdir(exist_ok=True)
+    if not backup.exists():
+        shutil.copy2(path, backup)
+    if hashlib.sha256(backup.read_bytes()).hexdigest() != digest:
+        raise OSError(f"Sicherung fehlerhaft: {backup}")
+    return backup
 
 
 def prepare_data():
@@ -35,20 +117,16 @@ def prepare_data():
     for annotation in coco["annotations"]:
         annotations[annotation["image_id"]].append(annotation)
 
-    random.Random(42).shuffle(images)
-    train_end = int(len(images) * 0.8)
-    val_end = train_end + int(len(images) * 0.1)
-    splits = {
-        "train": images[:train_end],
-        "val": images[train_end:val_end],
-        "test": images[val_end:],
-    }
+    splits = split_series(images, annotations, class_ids)
 
     # Jeder Aufruf bekommt einen eigenen Ordner. Originaldaten bleiben erhalten.
     (BASE / "runs").mkdir(exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix="pet_", dir=BASE / "runs"))
     dataset = run / "dataset"
-    for split, items in splits.items():
+    manifest = {}
+    for split, groups in splits.items():
+        items = [image for group in groups for image in group]
+        manifest[split] = [[img["file_name"] for img in group] for group in groups]
         image_dir = dataset / "images" / split
         label_dir = dataset / "labels" / split
         image_dir.mkdir(parents=True)
@@ -70,7 +148,9 @@ def prepare_data():
             (label_dir / f"{img['id']}.txt").write_text(
                 "\n".join(labels), encoding="utf-8"
             )
-        print(f"{split}: {len(items)} Bilder")
+        print(f"{split}: {len(items)} Bilder, {len(groups)} Serien")
+
+    (run / "split.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     data_yaml = dataset / "data.yaml"
     data_yaml.write_text(
@@ -86,7 +166,9 @@ def prepare_data():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--epochs", type=int, default=200)
+    parser.add_argument("--device", help="z. B. 0 für die erste GPU oder cpu")
+    parser.add_argument("--no-export", action="store_true", help="Das App-Modell unverändert lassen")
     parser.add_argument("--split-only", action="store_true", help="Nur Daten vorbereiten")
     args = parser.parse_args()
     if args.epochs < 1:
@@ -100,32 +182,44 @@ def main():
     if args.split_only:
         return
 
+    target = BASE / "pet.pt"
+    if not args.no_export:
+        print("Sicherung vor dem Training:", backup_model(target))
     started = time.perf_counter()
-    model = YOLO("yolo26n.pt")
+    model = YOLO(ARCHITECTURE)
+    # Auch der CUDA-Selbsttest von AMP würde sonst ein fremdes Modell laden.
     model.train(
         data=str(data_yaml), epochs=args.epochs, imgsz=640, batch=8,
-        workers=0, seed=42, project=str(run), name="train",
+        pretrained=False, resume=False, amp=False, patience=PATIENCE,
+        workers=0, seed=SEED, project=str(run), name="train", device=args.device,
     )
     best = Path(model.trainer.best)
-    shutil.copy2(best, BASE / "pet.pt")
     validation = dict(model.metrics.results_dict)
     test = YOLO(str(best)).val(
-        data=str(data_yaml), split="test", workers=0,
+        data=str(data_yaml), split="test", workers=0, device=args.device,
         project=str(run), name="test",
     )
+    export = "Kein Export (--no-export)"
+    if not args.no_export:
+        backup = backup_model(target)
+        staging = run / "pet.tmp"
+        shutil.copy2(best, staging)
+        staging.replace(target)
+        export = f"{target} (Sicherung des Vorgängers: {backup})"
     report = [
         "# Trainingsbericht Smartbin\n",
         f"- Ultralytics-Version: {ultralytics.__version__}",
-        "- Startmodell: yolo26n.pt (vortrainiert)",
+        f"- Architektur: {ARCHITECTURE} (YOLO26n)",
+        "- Neu initialisiert ohne vortrainierte Gewichte (pretrained=False, resume=False, amp=False)",
         "- Aufgabe: Objekterkennung",
         "- Klassen: " + ", ".join(f"{index} = {name}" for index, name in names.items()),
-        f"- Angeforderte Epochen: {args.epochs}",
-        "- Bildgroesse: 640; Batch: 8; Workers: 0; Seed: 42",
-        "- Aufteilung: 80 % Training / 10 % Validierung / 10 % Test",
+        f"- Maximal {args.epochs} Epochen, Early Stopping nach {PATIENCE} Epochen ohne Verbesserung",
+        f"- Bildgroesse: 640, Batch: 8, Workers: 0, Seed: {SEED}, Gerät: {model.trainer.device}",
+        f"- Aufteilung nach Serien (Pause > {GAP_SECONDS} s), Ziel 80/10/10, siehe split.json",
         f"- Laufzeit inklusive Test: {(time.perf_counter() - started) / 60:.1f} Minuten",
         f"- Dataset-Konfiguration: {data_yaml}",
         f"- Bestes Modell dieses Laufs: {best}",
-        f"- Modellkopie: {BASE / 'pet.pt'}\n",
+        f"- Modellkopie: {export}\n",
         "## Bilder pro Teilmenge\n",
     ]
     for split in ("train", "val", "test"):
@@ -144,7 +238,7 @@ def main():
         "\nErklaerungen und Grenzen der Auswertung stehen in `YOLO/README.md`.",
     ])
     (run / "bericht.md").write_text("\n".join(report) + "\n", encoding="utf-8")
-    print(f"Fertig! Modell: {BASE / 'pet.pt'}")
+    print(f"Fertig! Bestes Modell: {best}")
     print(f"Trainingsbericht: {run / 'bericht.md'}")
 
 

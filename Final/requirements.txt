@@ -1,0 +1,8 @@
+# Python-Pakete für Raspberry Pi OS 64 Bit. Die Hardwaremodule kommen aus apt.
+numpy==1.26.4 ; python_version < "3.13"
+numpy==2.2.6 ; python_version >= "3.13"
+Pillow>=10.1,<13
+opencv-python==4.11.0.86
+torch==2.6.0
+torchvision==0.21.0
+ultralytics==8.4.146

@@ -1,5 +1,12 @@
 # Plastikflaschen und Aludosen trainieren
 
+MISS trainiert YOLO26n mit neu initialisierten Gewichten. Ultralytics stellt
+die Architektur und den Trainingsablauf bereit. Die Datei `yolo26n.pt` wird
+nicht benötigt. [Änderungen und Prüfungen vom 19.12.2026](TRAININGSUMBAU.md)
+
+Der zusammengeführte Datensatz liegt bereits in `dataset/PET`. Für das
+bestehende Projekt direkt mit [Training starten](#training-starten) beginnen.
+
 ## Neuen Datensatz wieder zusammenfuehren
 
 Wenn der COCO-Export bereits in `dataset/train`, `dataset/valid` (oder `val`)
@@ -40,25 +47,23 @@ python train.py
 ```
 
 Das Skript liest `dataset/PET/_annotations.coco.json`, wandelt die Boxen ins
-YOLO-Format um und teilt die Bilder reproduzierbar in 80 % Training,
-10 % Validierung und 10 % Test. Anschliessend trainiert es YOLO26n fuer
-30 Epochen und wertet das beste Modell auf den Testbildern aus.
-Beim ersten Training wird das vortrainierte Modell heruntergeladen.
-
-Das fertige Modell liegt unter `YOLO/pet.pt` (wird beim naechsten Training
-ersetzt). Jeder Aufruf legt einen eigenen Ordner unter `YOLO/runs/` fuer
-Datenkopien und Ergebnisse an. Die Originaldaten bleiben erhalten.
-Der Modellname `pet.pt` bleibt aus Kompatibilitaetsgruenden bestehen;
-das neu trainierte Modell erkennt beide Klassen.
+YOLO-Format um und teilt ganze Aufnahmeserien auf. Jeder Aufruf erstellt
+einen eigenen Ordner unter `YOLO/runs/`. Die Originaldaten bleiben erhalten.
+Das Training startet bei jedem Aufruf neu und dauert maximal 200 Epochen.
+Erst nach der abschließenden Testauswertung ersetzt das beste Modell
+`YOLO/pet.pt`. Das bisherige Modell bleibt unter `YOLO/backups/` erhalten.
 
 Optional:
 
 ```powershell
-python train.py --epochs 50
+python train.py --device 0
+python train.py --epochs 1 --no-export
 python train.py --split-only
 ```
 
-`--split-only` funktioniert auch ohne installierte Trainingsbibliotheken.
+`--device 0` wählt die erste CUDA-GPU. Der zweite Befehl prüft den Ablauf
+mit einer Epoche und lässt das Modell der App unverändert. `--split-only`
+bereitet ausschließlich die Daten vor und benötigt keine Trainingsbibliotheken.
 
 Ein Bild mit dem trainierten Modell pruefen:
 
@@ -93,9 +98,12 @@ Alle vier Koordinaten werden durch die jeweilige Bildbreite bzw. Bildhoehe
 geteilt. Sie liegen damit zwischen 0 und 1. Fuer jedes markierte Objekt entsteht
 eine Zeile; Bilder ohne Markierung erhalten eine leere Labeldatei.
 
-Die Bilder werden nach ID sortiert und mit Seed 42 gemischt. Beim aktuellen
-Dataset entstehen 1392 Trainingsbilder, 174 Validierungsbilder und 175 Testbilder.
-Der Rundungsrest geht in die Testmenge. Jedes Bild gehoert genau einer Menge an:
+Die Dateinamen müssen einen Zeitstempel wie `muell_20260930_181048_632`
+enthalten. Nach einer Pause von mehr als 12 Sekunden beginnt eine neue Serie.
+Das Skript vergleicht mit Seed 42 insgesamt 5.000 Aufteilungen ganzer Serien.
+Ziel sind etwa 80/10/10 % der Bilder und ähnliche Klassenanteile. Jede Klasse
+muss in allen drei Teilmengen vorkommen. Für die aktuellen Daten ergeben sich
+1.367 Trainingsbilder, 189 Validierungsbilder und 185 Testbilder.
 
 | Teilmenge | Verwendung |
 | --- | --- |
@@ -111,23 +119,28 @@ unterschiedliche Ergebnisse liefern.
 
 | Einstellung | Wert | Bedeutung |
 | --- | --- | --- |
-| Modell | `yolo26n.pt` | Kleines vortrainiertes Modell als Ausgangspunkt |
-| Epochen | 30 | Angeforderte Durchlaeufe durch die Trainingsdaten; mit `--epochs` aenderbar |
+| Architektur | `yolo26n.yaml` | Ultralytics erzeugt das Netz neu |
+| pretrained / resume | `False` / `False` | Keine vortrainierten Gewichte, kein Fortsetzen |
+| AMP | `False` | Vermeidet den CUDA-Selbsttest mit fremden Gewichten |
+| Epochen | 200 | Obergrenze, mit `--epochs` änderbar |
+| patience | 30 | Vorzeitiges Ende nach 30 Epochen ohne Verbesserung |
 | Bildgroesse | 640 | Zielgroesse fuer die Bildaufbereitung; Originaldateien bleiben unveraendert |
 | Batch | 8 | Bilder pro Trainingsschritt |
 | Workers | 0 | Laden der Daten im Hauptprozess, einfach unter Windows |
 | Seed | 42 | Zufallsstartwert fuer Split und Training |
 | Geraet | automatisch | Ultralytics waehlt das verfuegbare Geraet |
 
-Weitere Einstellungen wie Optimierer, Lernrate, Datenaugmentation und vorzeitiges
-Beenden verwenden die Standardwerte der installierten Ultralytics-Version.
+Optimierer, Lernrate und Datenaugmentation verwenden die Standardwerte der
+installierten Ultralytics-Version.
 Die konkret aufgeloesten Werte werden in `train/args.yaml` gespeichert.
 Die tatsaechlich abgeschlossenen Epochen stehen in `train/results.csv`.
 Auf der CPU kann das Training deutlich laenger dauern als auf einer GPU.
 
-Nach dem Training wird `weights/best.pt` als `YOLO/pet.pt` kopiert und auf der
-Testmenge ausgewertet. `best.pt` ist das anhand der Validierung ausgewaehlte
-Modell; `last.pt` enthaelt den zuletzt gespeicherten Trainingsstand.
+Die Validierung bestimmt, welche Gewichte in `train/weights/best.pt` landen.
+`last.pt` enthält den zuletzt gespeicherten Trainingsstand. Die Testmenge
+dient erst am Ende der Bewertung von `best.pt`. Ein erfolgreicher Export
+bestätigt den technischen Ablauf. Die Erkennungsqualität vor dem Einsatz
+an der Hardware anhand der Metriken und neuer Kamerabilder prüfen.
 
 ## Automatische Dokumentation
 
@@ -135,6 +148,7 @@ Jeder Lauf erhaelt unter `YOLO/runs/pet_.../` einen eigenen Ordner:
 
 ```text
 pet_.../
+  split.json           Originaldateinamen je Teilmenge und Aufnahmeserie
   bericht.md           Zusammenfassung mit Einstellungen, Laufzeit und Metriken
   dataset/
     data.yaml          Dataset-Pfad, Teilmengen und Klassennamen
@@ -154,7 +168,8 @@ Ultralytics erzeugt zusaetzlich unter anderem Konfusionsmatrizen, Kurven zur
 Erkennungsqualitaet und Bilder mit eingezeichneten Vorhersagen. Die genauen
 Dateinamen haengen von der installierten Version ab. `bericht.md` wird nach
 erfolgreichem Abschluss der Testauswertung geschrieben. Bei `--split-only`
-entsteht nur der vorbereitete Dataset-Ordner.
+entstehen nur der Dataset-Ordner und `split.json`. Neue Läufe und Sicherungen
+sind lokal von Git ausgenommen. Bereits versionierte Dateien bleiben erhalten.
 
 ## Ergebnisse verstehen
 
@@ -173,10 +188,9 @@ Werden Flaschen oder Dosen uebersehen, verwechselt, doppelt markiert oder andere
 
 ## Grenzen der Auswertung
 
-Der einfache Split mischt einzelne Bilder. Sehr aehnliche Bilder aus derselben
-Aufnahmeserie koennen dadurch in verschiedenen Teilmengen landen und Ergebnisse
-zu gut erscheinen lassen. Fuer eine belastbare Beurteilung spaeter mit neuen
-Aufnahmeserien, anderen Lichtverhaeltnissen und anderen Flaschen und Dosen testen.
+Zeitabstände sind eine Näherung für Aufnahmeserien. Dieselbe Verpackung kann
+in mehreren Serien vorkommen. Für eine belastbare Beurteilung zusätzlich mit
+neuen Aufnahmeserien, Lichtverhältnissen und Verpackungen testen.
 
 Das Modell lernt die Klassen Plastikflasche und Aludose. Fuer den Einsatz im
 Smartbin sind auch Testbilder mit anderem Muell und ohne diese Objekte sinnvoll,

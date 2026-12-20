@@ -4,7 +4,7 @@
 **An AI-Powered Multi Item Sorting System**
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![YOLO](https://img.shields.io/badge/YOLO-v8-00FFFF?style=for-the-badge&logo=ultralytics&logoColor=black)
+![YOLO](https://img.shields.io/badge/YOLO-26n-00FFFF?style=for-the-badge&logo=ultralytics&logoColor=black)
 ![Hardware](https://img.shields.io/badge/Hardware-PCB%20%7C%20Servo-FF4B4B?style=for-the-badge&logo=circuitpython&logoColor=white)
 ![Status](https://img.shields.io/badge/Status-Development-orange?style=for-the-badge)
 
@@ -29,7 +29,7 @@ MISS (Multi Item Sorting System) is an intelligent waste sorting system designed
 
 ## 📂 Project Structure
 - `3D/`: CAD files, Blender scene, and print-ready STL/3MF files for the physical bin structure.
-- `YOLO/`: YOLO model training and detection scripts.
+- [`YOLO/`](YOLO/README.md): YOLO26n training from scratch on the MISS dataset.
 - `capture-photos/`: Scripts for capturing training images from the camera.
 - `display-cam-gui/`: Python-based GUI for the system display and camera feed.
 - `pcb/`: PCB schematic and layout files for the electronics.
