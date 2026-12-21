@@ -27,18 +27,19 @@ class TimedSorter:
             raise RuntimeError("Eine Sortierbewegung läuft bereits.")
         h, v = DIRECTIONS[direction]
         settle = self.config.servo_settle_seconds
-        # A detached mechanism may have shifted. Centre only after approval.
+        rotation = self.config.rotation_seconds
+        # Rotate first. The tilt servo stays detached for the entire turn.
         self.busy = True
         try:
-            self.vertical.mid()
-            self.horizontal.mid()
+            self._move(self.horizontal, h)
         except Exception:
             self.cancel()
             raise
-        self._steps = [(self.horizontal, h, settle),
-                       (self.vertical, v, settle + self.config.drop_seconds),
-                       (self.vertical, 0, settle), (self.horizontal, 0, settle), (None, 0, 0)]
-        self._due = now + settle
+        self._steps = [(self.vertical, v, settle + self.config.drop_seconds),
+                       (self.vertical, 0, settle),
+                       (self.horizontal, 0, rotation),
+                       (None, 0, 0)]
+        self._due = now + rotation
 
     def update(self, now):
         if not self.busy or now < self._due:

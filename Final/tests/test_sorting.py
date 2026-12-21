@@ -85,13 +85,12 @@ class ServoTests(unittest.TestCase):
         self.sorter.update(10)
         self.assertEqual(self.axes.mock_calls, [])
         self.sorter.start("lf", 10)
-        for now in (10.5, 11, 12, 14, 15, 15.6):
+        for now in (10.5, 11, 12, 14, 15, 16.4):
             self.sorter.update(now)
         self.assertTrue(self.sorter.busy)
         self.assertEqual(self.axes.mock_calls, [
-            call.v.mid(), call.h.mid(), call.h.max(), call.v.min(),
-            call.v.mid(), call.h.mid()])
-        self.sorter.update(15.8)
+            call.h.max(), call.v.min(), call.v.mid(), call.h.mid()])
+        self.sorter.update(16.5)
         self.assertFalse(self.sorter.busy)
         self.assertEqual(self.axes.mock_calls[-2:], [call.v.detach(), call.h.detach()])
         self.axes.reset_mock()
@@ -100,6 +99,32 @@ class ServoTests(unittest.TestCase):
         self.sorter.start("rf", 101)
         self.sorter.update(102)
         self.axes.h.min.assert_called_once()
+
+    def test_only_rotation_until_delay_passes_for_every_direction(self):
+        for route, turn, tilt in (
+            ("rf", call.h.min(), call.v.min()), ("lf", call.h.max(), call.v.min()),
+            ("rb", call.h.max(), call.v.max()), ("lb", call.h.min(), call.v.max()),
+        ):
+            with self.subTest(route=route):
+                axes = Mock()
+                sorter = TimedSorter(axes.h, axes.v, Config())
+                sorter.start(route, 0)
+                self.assertEqual(axes.mock_calls, [turn])
+                sorter.update(1.499)
+                self.assertEqual(axes.mock_calls, [turn])
+                sorter.update(1.5)
+                self.assertEqual(axes.mock_calls, [turn, tilt])
+
+    def test_delayed_tick_cannot_skip_tilt_or_leveling(self):
+        self.sorter.start("lf", 0)
+        self.sorter.update(8)
+        self.sorter.update(9.69)
+        self.assertEqual(self.axes.mock_calls, [call.h.max(), call.v.min()])
+        self.sorter.update(10)
+        self.sorter.update(10.69)
+        self.assertEqual(self.axes.mock_calls, [call.h.max(), call.v.min(), call.v.mid()])
+        self.sorter.update(11)
+        self.axes.h.mid.assert_called_once()
 
     def test_cancel_stops_pulses_and_discards_later_steps(self):
         self.sorter.start("rf", 0)
@@ -110,7 +135,7 @@ class ServoTests(unittest.TestCase):
         self.assertFalse(self.sorter.busy)
 
     def test_both_outputs_released_on_start_failure(self):
-        self.axes.h.mid.side_effect = RuntimeError("GPIO")
+        self.axes.h.min.side_effect = RuntimeError("GPIO")
         with self.assertRaises(RuntimeError):
             self.sorter.start("rf", 0)
         self.assertFalse(self.sorter.busy)

@@ -23,6 +23,7 @@ class Config:
     clear_seconds: float = 0.5
     feedback_seconds: float = 10.0
     max_observation_age: float = 2.5
+    rotation_seconds: float = 1.5
     servo_settle_seconds: float = 0.7
     drop_seconds: float = 1.0
     show_plate: bool = False
@@ -40,7 +41,8 @@ class Config:
             raise ValueError("stable_iou muss zwischen 0 und 1 liegen.")
         if not isinstance(self.stable_frames, int) or self.stable_frames < 2:
             raise ValueError("stable_frames muss eine ganze Zahl ab 2 sein.")
-        for name in ("stable_seconds", "clear_seconds", "feedback_seconds", "max_observation_age", "servo_settle_seconds", "drop_seconds"):
+        for name in ("stable_seconds", "clear_seconds", "feedback_seconds", "max_observation_age",
+                     "rotation_seconds", "servo_settle_seconds", "drop_seconds"):
             value = getattr(self, name)
             if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} muss positiv und endlich sein.")

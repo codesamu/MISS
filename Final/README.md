@@ -98,10 +98,20 @@ Die Diagnose verändert weder das Modell noch die Schwellenwerte.
 Vor dem Start die Zuordnung der Fächer, Servowege und die freie Bewegung der
 Mechanik am eigenen Aufbau prüfen. Die Platte muss auch ohne aktives Halten
 in Ruhelage bleiben. Beim Start und im Leerlauf gibt die App keine
-Servoimpulse aus. Erst nach Freigabe fahren beide Achsen in die Mitte.
-Nach der eingestellten Wartezeit beginnt die Richtungsbewegung. Zum Schluss
-fahren beide Achsen nacheinander zurück. Nach der letzten Wartezeit beendet
-die App die Ansteuerung mit `detach()`. Die Versorgung bleibt angeschlossen.
+Servoimpulse aus. Nach der Freigabe gilt für alle Fächer dieselbe Reihenfolge.
+
+1. Nur der Drehservo (GPIO 16) dreht die Platte zum Zielfach.
+2. Nach 1,5 Sekunden (`rotation_seconds`) kippt der Kippservo (GPIO 20)
+   die Platte. Für Kippen und Abwurf bleiben zusammen 1,7 Sekunden.
+3. Der Kippservo stellt die Platte waagerecht. Nach 0,7 Sekunden
+   (`servo_settle_seconds`) dreht der Drehservo zurück in die Mitte.
+4. Nach weiteren 1,5 Sekunden beendet die App die Steuerimpulse beider
+   Achsen mit `detach()`. Die Versorgung bleibt angeschlossen.
+
+Die Steuerung arbeitet zeitgesteuert ohne Positionssensor. Vor dem ersten
+Einsatz die waagerechte Ausgangslage und die tatsächlichen Stellzeiten
+prüfen. Bei langsamer Drehung `rotation_seconds` in `miss_app/config.json`
+erhöhen. Der Dry-Run simuliert die Zeiten ohne mechanische Bewegung.
 
 ```bash
 cd ~/MISS/Final && bash start.sh
