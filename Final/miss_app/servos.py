@@ -10,8 +10,13 @@ class TimedSorter:
         self.busy = False
         self._steps = []
         self._due = 0
-        self.vertical.mid()
-        self.horizontal.mid()
+        # Both GPIO Zero servos start with initial_value=None. Leave them idle.
+
+    def _detach(self):
+        try:
+            self.vertical.detach()
+        finally:
+            self.horizontal.detach()
 
     @staticmethod
     def _move(servo, value):
@@ -22,17 +27,25 @@ class TimedSorter:
             raise RuntimeError("Eine Sortierbewegung läuft bereits.")
         h, v = DIRECTIONS[direction]
         settle = self.config.servo_settle_seconds
-        self._move(self.horizontal, h)
-        self._steps = [(self.vertical, v, settle + self.config.drop_seconds),
+        # A detached mechanism may have shifted. Centre only after approval.
+        self.busy = True
+        try:
+            self.vertical.mid()
+            self.horizontal.mid()
+        except Exception:
+            self.cancel()
+            raise
+        self._steps = [(self.horizontal, h, settle),
+                       (self.vertical, v, settle + self.config.drop_seconds),
                        (self.vertical, 0, settle), (self.horizontal, 0, settle), (None, 0, 0)]
         self._due = now + settle
-        self.busy = True
 
     def update(self, now):
         if not self.busy or now < self._due:
             return
         servo, value, delay = self._steps.pop(0)
         if servo is None:
+            self._detach()
             self.busy = False
             self.on_complete()
             return
@@ -43,10 +56,7 @@ class TimedSorter:
     def cancel(self):
         self.busy = False
         self._steps.clear()
-        try:
-            self.vertical.mid()
-        finally:
-            self.horizontal.mid()
+        self._detach()
 
     def close(self):
         try:

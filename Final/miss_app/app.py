@@ -27,7 +27,7 @@ def touch_position(touch):
     return (479 - points[0]["y"], 319 - points[0]["x"]) if count and points else None
 
 
-def run(display, touch, vision, sorter, config, log, sleep=time.sleep):
+def run(display, touch, vision, sorter, config, log, sleep=time.sleep, *, diagnostics=False):
     machine = Workflow(config, sorter, log)
     frame, detections = None, []
     pressed = False
@@ -56,7 +56,16 @@ def run(display, touch, vision, sorter, config, log, sleep=time.sleep):
                 frame, detections = packet.frame, packet.detections
                 last_packet = now
                 if machine.state != State.LIVE or not renderer.holding_result(now):
+                    was_live = machine.state == State.LIVE
                     machine.observe(detections, packet.captured_at, packet.sequence, now)
+                    if diagnostics and was_live:
+                        found = ", ".join(f"{d.label} {d.confidence:.1%}" for d in detections)
+                        progress = machine.stability_progress(now)
+                        status = machine.message or "Bereit"
+                        if progress is not None:
+                            status += f" ({progress:.0%})"
+                        print(f"Bild {packet.sequence} | Alter {now - packet.captured_at:.2f} s | "
+                              f"{found or 'keine Box'} | {status}", flush=True)
             if machine.state != State.FAULT:
                 if vision.error is not None:
                     raise RuntimeError(str(vision.error))

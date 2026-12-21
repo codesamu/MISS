@@ -53,25 +53,32 @@ class Workflow:
         self.feedback_started = None
         self.needs_clear = False
         self.motion_finished = float("-inf")
-        self._candidate = None
-        self._since = None
-        self._hits = 0
+        self._reset_candidate()
         self._clear_since = None
         self._last_sequence = -1
         self._last_capture = None
+        self._last_result_at = None
 
     def _reset_candidate(self):
         self._candidate = None
         self._since = None
         self._hits = 0
+        self._last_hit = None
+        self._weak_frame = False
+
+    def _result_expired(self, now):
+        # A camera timestamp already includes the whole inference delay when
+        # it reaches the UI. Measure silence between *results* separately.
+        return (self._last_result_at is not None
+                and now - self._last_result_at > self.config.max_observation_age)
 
     def stability_progress(self, now):
         """Confirmed readiness, limited by both new frames and stable duration."""
         if (self.state != State.LIVE or self.needs_clear or self._candidate is None
-                or self._since is None or self._last_capture is None
-                or not math.isfinite(now) or now - self._last_capture > self.config.max_observation_age):
+                or self._since is None or self._last_hit is None
+                or not math.isfinite(now) or self._result_expired(now)):
             return None
-        duration = max(0, self._last_capture - self._since) / self.config.stable_seconds
+        duration = (self._last_hit - self._since) / self.config.stable_seconds
         frames = self._hits / self.config.stable_frames
         return min(1.0, duration, frames)
 
@@ -79,15 +86,20 @@ class Workflow:
         if self.state in (State.SORTING, State.FAULT) or sequence <= self._last_sequence:
             return
         self._last_sequence = sequence
-        if (not math.isfinite(captured_at) or captured_at > now or now - captured_at > self.config.max_observation_age
+        if (not math.isfinite(now) or not math.isfinite(captured_at)
+                or captured_at > now or now - captured_at > self.config.max_observation_age
                 or (self._last_capture is not None and captured_at <= self._last_capture)):
             self._reset_candidate()
             self._clear_since = None
+            if self.state == State.LIVE:
+                self.message = "Kamerabild nicht aktuell"
             return
-        if self._last_capture is not None and captured_at - self._last_capture > self.config.max_observation_age:
+        if self._result_expired(now) or (self._last_capture is not None
+                and captured_at - self._last_capture > self.config.max_observation_age):
             self._reset_candidate()
             self._clear_since = None
         self._last_capture = captured_at
+        self._last_result_at = now
         if any(not item.valid() for item in detections):
             self._reset_candidate()
             self._clear_since = None
@@ -128,15 +140,24 @@ class Workflow:
             self._reset_candidate()
             self.message = "Gegenstand mittig auf die Platte legen"
             return
-        if item.confidence < self.config.sort_confidence:
-            self._reset_candidate()
-            self.message = "Gegenstand wird geprüft"
-            return
         if item.label not in self.config.routes:
             self._reset_candidate()
             self.message = "Für diesen Gegenstand fehlt eine Sortierzuordnung"
             return
-        if self._candidate is None or item.label != self._candidate.label or iou(item.box, self._candidate.box) < self.config.stable_iou:
+        same = (self._candidate is not None and item.label == self._candidate.label
+                and iou(item.box, self._candidate.box) >= self.config.stable_iou)
+        if item.confidence < self.config.sort_confidence:
+            # One near miss can pause a stable track, never count or release it.
+            if same and not self._weak_frame and item.confidence + 0.05 >= self.config.sort_confidence:
+                self._weak_frame = True
+                self.message = "Gegenstand wird geprüft"
+            else:
+                self._reset_candidate()
+                self.message = f"Unter {self.config.sort_confidence:.0%}. Gegenstand bitte drehen"
+            return
+        self._weak_frame = False
+        self._last_hit = captured_at
+        if not same:
             self._candidate = item
             self._since = captured_at
             self._hits = 1
@@ -165,9 +186,10 @@ class Workflow:
                 self.record(self._event("sorted"))
         elif self.state == State.FEEDBACK and now >= self.deadline:
             self._finish(None)
-        elif self.state == State.LIVE and self._last_capture is not None and now - self._last_capture > self.config.max_observation_age:
+        elif self.state == State.LIVE and self._result_expired(now):
             self._reset_candidate()
             self._clear_since = None
+            self.message = "Warte auf aktuelles Kamerabild"
 
     def _event(self, kind, **extra):
         return {"event": kind, "cycle_id": self.cycle_id, "class": self.selected,

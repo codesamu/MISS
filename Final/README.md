@@ -8,7 +8,7 @@ Ziel ist der vorhandene Aufbau mit Raspberry Pi 4, Raspberry Pi OS **64 Bit**
 (Bookworm oder Trixie), OV5647-Kamera, ST7796-Display, FT6336U-Touch und
 zwei Servos. Die Anwendung läuft direkt auf dem SPI-Display, auch ohne Desktop.
 
-## Update vom 21.12.2026 auf einem eingerichteten Pi
+## Update auf einem eingerichteten Pi
 
 Das Paket `MISS-RaspberryPi.zip` enthält den Ordner `Final`. Die laufende
 Anwendung beenden und die ZIP im Home-Verzeichnis des Pi ablegen.
@@ -65,6 +65,13 @@ App darum, den Gegenstand zu drehen. Dabei bleibt die Sortierung gesperrt.
    oder einer Box über dem Rand darf kein Sortierzyklus beginnen.
    Mit **Strg+C** beenden.
 
+   Das Terminal zeigt im Dry-Run für jedes ausgewertete Bild Alter, Klassen,
+   Konfidenzen und Freigabestatus. Auf dem Display bedeutet **Bereit**, dass
+   die Platte frei ist. **Prüfen** zeigt die laufende Bestätigung und
+   **Warten** eine ausstehende Bedingung. Der Hinweis unten nennt den Grund.
+   Im Testmodus die simulierte Sortierung abwarten, dann den Gegenstand
+   entfernen. Er bleibt sonst auf der Platte und blockiert die nächste Freigabe.
+
 ## Fehlalarme untersuchen
 
 Zuerst den laufenden Kamerabetrieb mit **Strg+C** beenden. Im Ordner
@@ -89,15 +96,21 @@ Die Diagnose verändert weder das Modell noch die Schwellenwerte.
 ## Normalbetrieb
 
 Vor dem Start die Zuordnung der Fächer, Servowege und die freie Bewegung der
-Mechanik am eigenen Aufbau prüfen. Bei erfolgreichem Modell- und Kamerastart
-fahren die Servos in die Mittelstellung. Danach sortiert die Anlage automatisch.
+Mechanik am eigenen Aufbau prüfen. Die Platte muss auch ohne aktives Halten
+in Ruhelage bleiben. Beim Start und im Leerlauf gibt die App keine
+Servoimpulse aus. Erst nach Freigabe fahren beide Achsen in die Mitte.
+Nach der eingestellten Wartezeit beginnt die Richtungsbewegung. Zum Schluss
+fahren beide Achsen nacheinander zurück. Nach der letzten Wartezeit beendet
+die App die Ansteuerung mit `detach()`. Die Versorgung bleibt angeschlossen.
 
 ```bash
 cd ~/MISS/Final && bash start.sh
 ```
 
-Zum Beenden **Strg+C** drücken. Die Anwendung fordert die Mittelstellung an
-und gibt die Geräte frei. Die tatsächliche Position wird nicht gemessen.
+Zum Beenden **Strg+C** drücken. Bei Abbruch oder Fehler enden die
+Steuerimpulse ohne weitere Bewegungsvorgabe. Nach einem Abbruch während
+der Sortierung die Stellung vor dem Neustart prüfen. Die tatsächliche
+Position wird nicht gemessen.
 Das Programm startet manuell. Es wird kein Autostart eingerichtet.
 
 ## Anschlüsse und Einstellungen
@@ -121,9 +134,17 @@ Die Datei [miss_app/config.json](miss_app/config.json) enthält die Einstellunge
 - `plate` legt links, oben, rechts und unten als Anteil des Kamerabildes fest.
   `show_plate` blendet die Umrandung auch im Normalbetrieb ein.
 - Ab 40 % Konfidenz zählt eine Erkennung auf der Platte. Genau eine Box muss
-  vollständig darin liegen und mindestens 85 % erreichen. Die Klasse und die
-  Position müssen über mindestens drei neue Bilder und eine Sekunde stabil
-  bleiben. Danach muss die Platte mindestens 0,5 Sekunden leer erkannt werden.
+  vollständig darin liegen. Mindestens drei neue Bilder derselben Klasse
+  müssen 85 % erreichen und sich über mindestens eine Sekunde erstrecken.
+  Die Box muss dabei stabil bleiben. Ein einzelner Zwischenwert von 80 % bis
+  unter 85 % pausiert die Prüfung. Er zählt nicht und kann keine Sortierung
+  auslösen. Zwei solche Werte in Folge, ein Wert unter 80 %, ein fehlendes
+  Objekt oder eine zweite Erkennung auf der Platte löschen den Fortschritt.
+  Nach einer Sortierung muss die Platte mindestens 0,5 Sekunden leer erkannt werden.
+- Das Alter jedes Bildes wird bei der Auswertung geprüft. Für die Wartezeit
+  auf das nächste Ergebnis zählt der Empfangszeitpunkt des Vorgängers.
+  Die Zeit für die Erkennung wird so nicht doppelt angerechnet. Bilder über
+  2,5 Sekunden und Lücken über 2,5 Sekunden setzen die Bestätigung zurück.
 - Die Rückmeldung per Touch ist zehn Sekunden möglich. Der Normalbetrieb
   schreibt `data/feedback.jsonl`, der Testmodus getrennt `data/test.jsonl`.
   Die Rückmeldung bewertet die erkannte Klasse. Die Anlage besitzt keine
@@ -144,7 +165,7 @@ abgewiesen. Die App rechnet die Boxen für Anzeige und Freigabe auf das volle
 Kamerabild zurück. Das kleinere Sortierfenster `plate` bleibt unverändert.
 
 Der [Modellvergleich](MODELLTEST.md) enthält die Ergebnisse des CPU-Tests
-und des simulierten Dry-Runs. Die sechs lokalen Tests laufen im Ordner
+und des simulierten Dry-Runs. Die lokalen Tests laufen im Ordner
 `Final` mit `.venv/bin/python -m unittest discover -s tests`.
 Kamera, Display, Touch und Servos müssen am realen Aufbau geprüft werden.
 
@@ -156,9 +177,10 @@ Kamera, Display, Touch und Servos müssen am realen Aufbau geprüft werden.
 - **SPI, I²C oder GPIO** – `ls -l /dev/spidev0.0 /dev/i2c-1 /dev/gpiochip0`
   und `groups` zeigen Zugriffsrechte und Gruppen. Nach Änderungen an Gruppen
   neu anmelden.
-- **Keine Bewegung** – Testmodus, Plattengrenzen, mehrere Erkennungen und
-  die Freigabe nach der letzten Sortierung prüfen. Ältere Kamerabilder
-  werden verworfen. Die Geschwindigkeit am Pi hängt von der CPU-Auslastung ab.
+- **Keine Bewegung** – Mit `bash start.sh --dry-run` den Grund im Terminal
+  prüfen. Bei wiederholtem Hinweis auf alte Kamerabilder das angezeigte
+  Bildalter und die CPU-Auslastung prüfen. Bei niedriger Konfidenz das Objekt
+  drehen und mittig auflegen. Der Dry-Run selbst bewegt keine Servos.
 
 Weitere Hinweise gibt es in der Raspberry-Pi-Dokumentation zu
 [Kamerasoftware](https://www.raspberrypi.com/documentation/accessories/camera-software.html)

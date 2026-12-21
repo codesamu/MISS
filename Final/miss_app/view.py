@@ -441,7 +441,12 @@ def live(frame, detections, machine, config, now=0, animate=True):
     draw = ImageDraw.Draw(image)
     draw.text((17, 14), "MISS", font=font(19, True), fill=WHITE)
     progress = stability_progress(machine, now)
-    status = "Sortieren" if machine.state == State.SORTING else "Prüfen" if progress is not None else "Bereit"
+    if machine.state == State.SORTING:
+        status = "Sortieren"
+    elif progress is not None:
+        status = "Prüfen"
+    else:
+        status = "Warten" if machine.message else "Bereit"
     draw.rounded_rectangle((335, 10, 464, 44), radius=16, fill="#10272a")
     draw.ellipse((347, 24, 353, 30), fill=MINT)
     center(draw, (406, 27), status, 16, MINT, True, 98)
@@ -459,7 +464,8 @@ def live(frame, detections, machine, config, now=0, animate=True):
         bounds = coords(item.box)
         color = MINT if item.label == "plastic-bottle" else "#f6c08a"
         brackets(draw, bounds, color)
-        chip = label_chip(config.labels.get(item.label, item.label), color)
+        label = config.labels.get(item.label, item.label)
+        chip = label_chip(f"{label} {item.confidence:.1%}", color)
         tx = round(max(ox + 2, min(bounds[0] - 2, ox + preview.width - chip.width - 2)))
         ty = round(max(50, bounds[1] - 43))
         image.paste(chip, (tx, ty), chip)

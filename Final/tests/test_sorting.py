@@ -1,0 +1,118 @@
+import unittest
+from unittest.mock import Mock, call
+
+from miss_app.config import Config
+from miss_app.core import Detection, State, Workflow
+from miss_app.servos import TimedSorter
+
+
+BOX = (.32, .3, .56, .65)
+CAN = Detection("aluminum-can", .91, BOX)
+WEAK = Detection("aluminum-can", .83, BOX)
+
+
+class ApprovalTests(unittest.TestCase):
+    def setUp(self):
+        self.sorter = Mock()
+        self.flow = Workflow(Config(), self.sorter)
+
+    def test_slow_inference_does_not_expire_between_results(self):
+        # At 1.4 s per frame the previous capture is 2.8 s old when the
+        # next result arrives. Each new detection itself is still fresh.
+        for i in range(3):
+            capture = i * 1.4
+            now = capture + 1.4
+            self.flow.tick(now)
+            self.flow.observe([CAN], capture, i, now)
+            if i < 2:
+                self.flow.tick(now + 1.3)
+                self.assertIsNotNone(self.flow.stability_progress(now + 1.3))
+                self.sorter.start.assert_not_called()
+        self.sorter.start.assert_called_once_with("lf", now)
+
+    def test_confidence_dips_pause_but_never_confirm(self):
+        for i, item in enumerate([CAN, WEAK, CAN, WEAK]):
+            self.flow.observe([item], i * .55, i, i * .55)
+            self.sorter.start.assert_not_called()
+        self.assertAlmostEqual(self.flow.stability_progress(1.7), 2 / 3)
+        self.flow.observe([CAN], 2.2, 4, 2.2)
+        self.sorter.start.assert_called_once_with("lf", 2.2)
+
+    def test_interruption_requires_new_confirmation(self):
+        for interruption in ([], [WEAK], [Detection("aluminum-can", .77, BOX)],
+                             [CAN, WEAK], [Detection("plastic-bottle", .95, BOX)],
+                             [Detection("aluminum-can", .93, (.5, .4, .75, .7))]):
+            with self.subTest(interruption=interruption):
+                flow = Workflow(Config(), self.sorter)
+                for i, detections in enumerate(([CAN], [CAN], [WEAK], interruption, [CAN])):
+                    flow.observe(detections, i, i, i)
+                self.sorter.start.assert_not_called()
+
+    def test_stale_frames_duplicates_and_gaps_are_not_hits(self):
+        self.flow.observe([CAN], 0, 1, .2)
+        self.flow.observe([CAN], .6, 2, .8)
+        self.flow.observe([CAN], 1.2, 2, 1.4)
+        self.flow.observe([CAN], 1.2, 3, 3.8)
+        self.assertIsNone(self.flow.stability_progress(3.8))
+        self.flow.observe([CAN], 4, 4, 4.1)
+        self.flow.observe([CAN], 5, 5, 5.1)
+        self.flow.tick(7.7)
+        self.assertIsNone(self.flow.stability_progress(7.7))
+        self.flow.observe([CAN], 7.8, 6, 8)
+        self.sorter.start.assert_not_called()
+
+    def test_slow_camera_does_not_repeat_until_cleared(self):
+        self.sorter.busy = False
+        for i in range(3):
+            self.flow.observe([CAN], i, i, i + 1)
+        self.flow.tick(4)
+        self.assertEqual(self.flow.state, State.FEEDBACK)
+        self.flow.vote(True, 5)
+        for i in range(6, 10):
+            self.flow.observe([CAN], i, i, i + 1)
+        self.assertEqual(self.sorter.start.call_count, 1)
+        for i in range(10, 15):
+            self.flow.observe([] if i < 12 else [CAN], i, i, i + 1)
+        self.assertEqual(self.sorter.start.call_count, 2)
+
+
+class ServoTests(unittest.TestCase):
+    def setUp(self):
+        self.axes = Mock()
+        self.sorter = TimedSorter(self.axes.h, self.axes.v, Config())
+
+    def test_no_idle_pulses_and_detach_after_settling(self):
+        self.sorter.update(10)
+        self.assertEqual(self.axes.mock_calls, [])
+        self.sorter.start("lf", 10)
+        for now in (10.5, 11, 12, 14, 15, 15.6):
+            self.sorter.update(now)
+        self.assertTrue(self.sorter.busy)
+        self.assertEqual(self.axes.mock_calls, [
+            call.v.mid(), call.h.mid(), call.h.max(), call.v.min(),
+            call.v.mid(), call.h.mid()])
+        self.sorter.update(15.8)
+        self.assertFalse(self.sorter.busy)
+        self.assertEqual(self.axes.mock_calls[-2:], [call.v.detach(), call.h.detach()])
+        self.axes.reset_mock()
+        self.sorter.update(100)
+        self.assertEqual(self.axes.mock_calls, [])
+        self.sorter.start("rf", 101)
+        self.sorter.update(102)
+        self.axes.h.min.assert_called_once()
+
+    def test_cancel_stops_pulses_and_discards_later_steps(self):
+        self.sorter.start("rf", 0)
+        self.axes.reset_mock()
+        self.sorter.cancel()
+        self.sorter.update(100)
+        self.assertEqual(self.axes.mock_calls, [call.v.detach(), call.h.detach()])
+        self.assertFalse(self.sorter.busy)
+
+    def test_both_outputs_released_on_start_failure(self):
+        self.axes.h.mid.side_effect = RuntimeError("GPIO")
+        with self.assertRaises(RuntimeError):
+            self.sorter.start("rf", 0)
+        self.assertFalse(self.sorter.busy)
+        self.axes.v.detach.assert_called_once()
+        self.axes.h.detach.assert_called_once()

@@ -93,7 +93,7 @@ class InactiveServo:
     def mid(self):
         pass
 
-    min = max = mid
+    min = max = detach = mid
 
 
 class TestDisplay:
@@ -135,4 +135,4 @@ def run_hardware(config, dry_run=False):
         resources.callback(sorter.cancel)
         log_file = "test.jsonl" if dry_run else "feedback.jsonl"
         log = EventLog(PROJECT / "data" / log_file, simulated=dry_run)
-        run(lcd, touch, vision, sorter, config, log)
+        run(lcd, touch, vision, sorter, config, log, diagnostics=dry_run)
