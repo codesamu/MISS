@@ -104,7 +104,7 @@ Konfiguration gelten für `lf` und `rf` dieselben Sollwerte.
 
 | GPIO 20 | Sollwert |
 |---|---:|
-| Kippen bei 20 % | 1.400 µs |
+| Kippen bei 1 % | 1.495 µs |
 | Mitte | 1.500 µs |
 | Impulse aus | 0 µs |
 
@@ -112,10 +112,10 @@ Die Kippachse verwendet [lgpio.tx_servo](https://abyz.me.uk/lg/py_lgpio.html#tx_
 mit 50 Hz. Damit entfällt die Umrechnung auf ganzzahlige Tastgrade im
 [LGPIO-Treiber von GPIO Zero](https://gpiozero.readthedocs.io/en/stable/_modules/gpiozero/pins/lgpio.html).
 Die Prüfung am PC erfasst die Sollwerte, keine gemessenen Impulse oder
-Plattenwinkel. Die 20 % beziehen sich auf den Stellbereich ab Mitte.
+Plattenwinkel. Der eingestellte Kippweg beträgt 1 % des Stellbereichs ab Mitte.
 Laut [Datenblatt des HS-311](https://hitecrcd.co.jp/material/spec_sheet/servo/31311.pdf)
-entsprechen 100 µs Abweichung von der Mitte rechnerisch etwa 10° an der
-Servowelle. Der Plattenwinkel hängt vom Gestänge und dessen Ausgangslage ab.
+entsprechen die 5 µs Abweichung der angegebenen Totbandbreite. Eine sichtbare
+Bewegung kann deshalb ausbleiben. Der Plattenwinkel hängt vom Gestänge ab.
 
 Wenn die Platte trotz korrekter Sollwerte ganz herunterfährt, vor einer
 erneuten Sortierung die Zuordnung der Signalleitungen, den tatsächlichen
@@ -132,7 +132,7 @@ Servoimpulse aus. Nach der Freigabe gilt für alle Fächer dieselbe Reihenfolge.
 
 1. Nur der Drehservo (GPIO 16) dreht die Platte zum Zielfach.
 2. Nach 1,5 Sekunden (`rotation_seconds`) kippt der Kippservo (GPIO 20)
-   die Platte mit 20 % des vollen Ausschlags. Für Kippen und Abwurf bleiben zusammen
+   die Platte mit 1 % des vollen Ausschlags. Für Kippen und Abwurf bleiben zusammen
    1,7 Sekunden.
 3. Der Kippservo stellt die Platte waagerecht. Nach 0,7 Sekunden
    (`servo_settle_seconds`) dreht der Drehservo zurück in die Mitte.
@@ -185,7 +185,7 @@ Die Datei [miss_app/config.json](miss_app/config.json) enthält die Einstellunge
   fährt bei `rf` zum Minimum, bei `lf` zum Maximum. Die tatsächliche Richtung
   hängt vom Einbau ab.
 - `tilt_fraction` bestimmt den Anteil des Kippwegs von der Mitte zur Endlage.
-  `0.2` ergibt für beide verwendeten Fächer den Stellwert −0,2. Mit `1.0`
+  `0.01` ergibt für beide verwendeten Fächer den Stellwert −0,01. Mit `1.0`
   wird wieder der volle Weg angesteuert. Der Drehweg bleibt unverändert.
 - `plate` legt links, oben, rechts und unten als Anteil des Kamerabildes fest.
   `show_plate` blendet die Umrandung auch im Normalbetrieb ein.

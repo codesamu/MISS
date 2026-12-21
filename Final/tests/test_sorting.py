@@ -103,7 +103,7 @@ class ServoTests(unittest.TestCase):
             self.sorter.update(now)
         self.assertTrue(self.sorter.busy)
         self.assertEqual(self.axes.mock_calls, [
-            call.h(1), call.v(-0.2), call.v(0), call.h(0)])
+            call.h(1), call.v(-0.01), call.v(0), call.h(0)])
         self.sorter.update(16.5)
         self.assertFalse(self.sorter.busy)
         self.assertEqual(self.axes.mock_calls[-2:], [call.v.detach(), call.h.detach()])
@@ -116,8 +116,8 @@ class ServoTests(unittest.TestCase):
 
     def test_only_rotation_until_delay_passes_for_every_direction(self):
         for route, turn, tilt in (
-            ("rf", call.h(-1), call.v(-0.2)), ("lf", call.h(1), call.v(-0.2)),
-            ("rb", call.h(1), call.v(0.2)), ("lb", call.h(-1), call.v(0.2)),
+            ("rf", call.h(-1), call.v(-0.01)), ("lf", call.h(1), call.v(-0.01)),
+            ("rb", call.h(1), call.v(0.01)), ("lb", call.h(-1), call.v(0.01)),
         ):
             with self.subTest(route=route):
                 axes = Mock()
@@ -133,10 +133,10 @@ class ServoTests(unittest.TestCase):
         self.sorter.start("lf", 0)
         self.sorter.update(8)
         self.sorter.update(9.69)
-        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.2)])
+        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.01)])
         self.sorter.update(10)
         self.sorter.update(10.69)
-        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.2), call.v(0)])
+        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.01), call.v(0)])
         self.sorter.update(11)
         self.axes.h.assert_called_with(0)
 
@@ -190,7 +190,7 @@ class TiltDriverTests(unittest.TestCase):
                 for now in (1.5, 3.3, 4.1, 5.7):
                     sorter.update(now)
                 self.assertEqual(self.driver.tx_servo.call_args_list, [
-                    call(7, 20, 1400, 50), call(7, 20, 1500, 50), call(7, 20, 0, 50)])
+                    call(7, 20, 1495, 50), call(7, 20, 1500, 50), call(7, 20, 0, 50)])
                 self.assertFalse(sorter.busy)
             self.driver.gpio_free.assert_called_once_with(7, 20)
             self.driver.gpiochip_close.assert_called_once_with(7)
@@ -198,13 +198,13 @@ class TiltDriverTests(unittest.TestCase):
     def test_rejects_full_travel_and_releases_on_abort(self):
         with ExitStack() as resources:
             tilt = open_tilt_servo(resources, load_config())
-            for value in (-1, 1, -.21, .21, float("nan")):
+            for value in (-1, 1, -.011, .011, float("nan")):
                 with self.assertRaises(ValueError):
                     tilt.value = value
             self.driver.tx_servo.assert_not_called()
-            tilt.value = -.2
+            tilt.value = -.01
         self.assertEqual(self.driver.tx_servo.call_args_list, [
-            call(7, 20, 1400, 50), call(7, 20, 0, 50)])
+            call(7, 20, 1495, 50), call(7, 20, 0, 50)])
 
     def test_claim_failure_never_sends_pulses(self):
         self.driver.gpio_claim_output.return_value = -1
