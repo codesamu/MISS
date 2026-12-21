@@ -6,6 +6,8 @@ nicht benötigt. [Änderungen und Prüfungen vom 19.12.2026](TRAININGSUMBAU.md)
 
 Der zusammengeführte Datensatz liegt bereits in `dataset/PET`. Für das
 bestehende Projekt direkt mit [Training starten](#training-starten) beginnen.
+Der [Prüfbericht vom 21.12.2026](DATENSATZ_20261221.md) beschreibt den
+neuen Export, die Serienaufteilung und die Ergebnisse der bisherigen Modelle.
 
 ## Neuen Datensatz wieder zusammenfuehren
 
@@ -20,12 +22,10 @@ Das Programm kopiert alle Bilder nach `dataset/PET` und erstellt dort eine
 gemeinsame `_annotations.coco.json`. Bild- und Markierungs-IDs werden eindeutig
 neu vergeben; die Zuordnung der Markierungen zu ihren Bildern bleibt erhalten.
 Dateinamen bekommen den bisherigen Split als Praefix, etwa `train_bild.jpg`.
-Boxen, Klassen, Lizenzen und weitere Metadaten bleiben erhalten.
-
-Der ursprüngliche Export enthält 1.741 Bilder und 4.478 Markierungen für Plastikflaschen
-(`plastic-bottle`) und Aludosen (` aluminum-can`). Der Zielordner heisst wie
-bisher `PET`, enthaelt aber **beide Klassen**. Die urspruenglichen Teilmengen
-werden nicht geloescht. Ein vorhandener Zielordner wird nicht ueberschrieben.
+Die zusammengeführte Datei verwendet für `aluminium-can` den von der
+Raspberry-Pi-App erwarteten Namen `aluminum-can`. Boxen und Klassen-IDs bleiben
+erhalten. Der Zielordner `PET` enthält **beide Klassen**. Die ursprünglichen
+Teilmengen bleiben unverändert. Ein vorhandener Zielordner wird nicht überschrieben.
 Das Skript benoetigt nur Python, keine zusaetzlichen Bibliotheken.
 
 Andere Ordner lassen sich so angeben:
@@ -34,8 +34,8 @@ Andere Ordner lassen sich so angeben:
 python merge_dataset.py --source "pfad/zum/export" --output "pfad/zum/gesamt"
 ```
 
-Die Zusammenfuehrung hebt die bisherige Trennung der Testdaten auf. Ein spaeterer
-neuer Split ist deshalb eine neue Versuchsaufteilung.
+Das Zusammenführen erzeugt keine `split.json`. Für eine Wiederholung mit
+demselben Export die zugehörige Datei aufbewahren und wieder in `PET` ablegen.
 
 ## Training starten
 
@@ -65,6 +65,54 @@ python train.py --split-only
 mit einer Epoche und lässt das Modell der App unverändert. `--split-only`
 bereitet ausschließlich die Daten vor und benötigt keine Trainingsbibliotheken.
 
+### Plattenversuch vom 21.12.2026
+
+Im Ordner `YOLO` startet dieser Befehl einen eigenen Lauf auf der ersten GPU.
+
+```powershell
+python train.py --device 0 --plate-crop --no-export
+```
+
+Jeder Lauf mischt die Bilder innerhalb von Training, Validierung und Test
+separat mit Seed 42 und dem Namen der Teilmenge. Die Serienzuordnung in
+`split.json` bleibt erhalten. Der nummerierte Dateipräfix bildet die
+gemischte Reihenfolge beim Einlesen ab. `preprocessing.json` im Laufordner
+speichert die Zuordnung zu den Quelldateien. Ultralytics mischt die
+Trainingsbatches je Epoche erneut.
+
+`--plate-crop` schneidet in allen drei Teilmengen die Platte mit etwas
+Rand aus. Für 1.296 × 972 Pixel gilt der Bereich von (204, 72) bis
+(1068, 936), rechts und unten exklusiv. Der Ausschnitt ist 864 × 864
+Pixel groß. Für diese Option wird Pillow benötigt. Das Skript verschiebt
+die Boxen, begrenzt sie auf den Ausschnitt und entfernt Boxen mit weniger
+als 50 % sichtbarer Fläche. Auch Bilder ohne verbleibende Box werden
+verwendet. Die Originaldaten bleiben unverändert.
+
+Der Lauf [pet_8xmhw_y1](runs/pet_8xmhw_y1/) schreibt sein bestes Modell
+nach `train/weights/best.pt`. `--no-export` schützt das bisherige
+`YOLO/pet.pt`. Das Modell in `Final` bleibt ebenfalls unverändert.
+Für einen späteren Live-Test muss vor der Vorhersage derselbe Ausschnitt
+mit `plate_bounds` angewendet werden. Bei 640 × 480 Pixeln entspricht das
+`frame[36:462, 101:527]`. Anschließend müssen die Boxen für die Prüfung
+der Sortierposition um 101 Pixel nach rechts und 36 nach unten in das
+volle Kamerabild zurückverschoben werden.
+
+### Unterbrochenes Training fortsetzen
+
+Für den unterbrochenen Plattenversuch im Ordner `YOLO` wurde dieser Aufruf verwendet.
+
+```powershell
+python train.py --resume-run runs/pet_8xmhw_y1 --device 0 --no-export
+```
+
+Nur bei gestopptem Training aufrufen. Das Skript lädt das eigene
+`train/weights/last.pt` einschließlich Optimierungszustand. Die letzte
+vollständig gespeicherte Epoche muss zu `train/results.csv` passen.
+Die unterbrochene Epoche beginnt von vorn. Daten, Zuschnitt, Aufteilung und
+Epochenziel stammen aus dem bestehenden Lauf. Nach Abschluss werden das
+beste Modell getestet und der Bericht im selben Ordner geschrieben.
+Bei einer Fortsetzung bleibt `YOLO/pet.pt` immer unverändert.
+
 Ein Bild mit dem trainierten Modell pruefen:
 
 ```powershell
@@ -75,23 +123,17 @@ Training und Auswertung verwenden die [Ultralytics-API](https://docs.ultralytics
 
 ## Dataset und Vorbereitung
 
-Der bereinigte Datensatz in `dataset/PET` enthält 1.514 Bilder und 2.096
-Markierungen. Die Aufteilung steht in [split.json](dataset/PET/split.json).
-Sie übernimmt die Validierungs- und Testserien aus dem Lauf `pet_wlyu7_6a`
-vollständig. Die Präfixe der Dateinamen stammen aus dem ursprünglichen Export.
+Der Datensatz in `dataset/PET` enthält 1.966 Bilder und 1.759 Markierungen.
+Für das Training gilt [split.json](dataset/PET/split.json). Die Präfixe der
+Dateinamen zeigen nur die Zuordnung im ursprünglichen Roboflow-Export.
+Die Tabelle zählt Bilder pro Klasse. Ein Trainingsbild enthält zwei PET-Boxen.
 
 | Teilmenge | Bilder | Aludosen | Plastikflaschen | Bilder ohne Markierung |
 |---|---:|---:|---:|---:|
-| Training | 1.140 | 670 | 665 | 74 |
-| Validierung | 189 | 106 | 408 | 14 |
-| Test | 185 | 88 | 159 | 20 |
-| Gesamt | 1.514 | 864 | 1.232 | 108 |
-
-Von den 130 manuell entfernten Bildern wurden 12 Validierungsbilder und
-8 Testbilder wiederhergestellt. Zusätzlich zu den 110 entfernten Trainingsbildern
-entfielen 117 weitere Trainingsbilder mit mindestens acht Flaschen und ohne
-Dose. Bei diesem zusätzlichen Filter blieben alle gemischten Szenen erhalten.
-Die verbleibenden Bilder und Markierungen behalten ihre COCO-IDs.
+| Training | 1.564 | 837 | 556 | 171 |
+| Validierung | 210 | 125 | 65 | 20 |
+| Test | 192 | 87 | 88 | 17 |
+| Gesamt | 1.966 | 1.049 | 709 | 208 |
 
 Die Markierungen stehen im COCO-Format in `_annotations.coco.json`.
 Das Training uebernimmt automatisch alle Klassen mit Markierungen und vergibt

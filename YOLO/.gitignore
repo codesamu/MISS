@@ -1,3 +1,4 @@
 __pycache__/
 runs/
 backups/
+/*.coco.zip

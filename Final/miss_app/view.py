@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps, ImageChops
 
-from .core import State
+from .core import AMBIGUOUS_MESSAGE, State
 
 
 SIZE = (480, 320)
@@ -452,7 +452,8 @@ def live(frame, detections, machine, config, now=0, animate=True):
 
     if config.show_plate:
         brackets(draw, coords(config.plate), "#70939d", length=20, width=1)
-    for item in detections:
+    # Avoid drawing two contradictory class labels on top of each other.
+    for item in ([] if machine.message == AMBIGUOUS_MESSAGE else detections):
         if not item.valid() or item.confidence < config.presence_confidence:
             continue
         bounds = coords(item.box)

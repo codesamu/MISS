@@ -38,6 +38,9 @@ def iou(a, b):
     return overlap / union if union > 0 else 0
 
 
+AMBIGUOUS_MESSAGE = "Erkennung unklar. Gegenstand bitte drehen"
+
+
 class Workflow:
     def __init__(self, config, sorter, record=lambda event: None):
         self.config, self.sorter, self.record = config, sorter, record
@@ -112,7 +115,10 @@ class Workflow:
         self.message = ""
         if len(present) != 1:
             self._reset_candidate()
-            if len(present) > 1:
+            if (len(present) == 2 and present[0].label != present[1].label
+                    and iou(present[0].box, present[1].box) >= 0.85):
+                self.message = AMBIGUOUS_MESSAGE
+            elif len(present) > 1:
                 self.message = "Bitte nur einen Gegenstand einlegen"
             return
         item = present[0]

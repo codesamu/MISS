@@ -1,8 +1,8 @@
 
-smartbin - vdataset smartbin-oe80n
+Smartbin - vdataset smartbin-omar0
 ==============================
 
-This dataset was exported via roboflow.com on October 5, 2026 at 4:50 PM GMT
+This dataset was exported via roboflow.com on December 20, 2026 at 11:16 PM GMT
 
 Roboflow is an end-to-end computer vision platform that helps you
 * collaborate with your team on computer vision projects
@@ -17,7 +17,7 @@ visit https://github.com/roboflow/notebooks
 
 To find over 100k other datasets and pre-trained models, visit https://universe.roboflow.com
 
-The dataset includes 1741 images.
+The dataset includes 1966 images.
 Smartbin are annotated in COCO format.
 
 No pre-processing or augmentation was applied.

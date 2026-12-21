@@ -8,6 +8,17 @@ import time
 from .core import Detection
 
 
+# Match YOLO/train.py --plate-crop. The sorting area is a separate, smaller
+# rectangle in full-frame coordinates, used by Workflow and the display.
+PLATE_CROP = (204, 72, 1068, 936)
+
+
+def plate_bounds(width, height):
+    if width * 3 != height * 4 or width <= 0:
+        raise ValueError("Das Plattenmodell benötigt ein Kamerabild im Format 4:3.")
+    return tuple(round(v * width / 1296) for v in PLATE_CROP)
+
+
 @dataclass
 class Observation:
     frame: object
@@ -17,14 +28,17 @@ class Observation:
 
 
 def predict(detector, image, config):
-    result = detector.predict(image, conf=config.presence_confidence, imgsz=640,
+    bounds = plate_bounds(*image.size)
+    crop = image.crop(bounds)
+    result = detector.predict(crop, conf=config.presence_confidence, imgsz=640,
                               device="cpu", verbose=False, save=False)[0]
     detections = []
     if result.boxes is not None:
         for box in result.boxes:
             name = result.names[int(box.cls.item())].strip()
             xy = box.xyxy[0].tolist()
-            normalized = tuple(max(0, min(1, value / (image.width if i % 2 == 0 else image.height)))
+            # Ultralytics returns pixels relative to the crop, not to imgsz.
+            normalized = tuple((value + bounds[i % 2]) / image.size[i % 2]
                                for i, value in enumerate(xy))
             detections.append(Detection(name, float(box.conf.item()), normalized))
     return detections

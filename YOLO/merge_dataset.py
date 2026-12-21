@@ -65,6 +65,11 @@ def merge_dataset(source, destination):
     if merged is None or not copies:
         raise ValueError(f"Keine COCO-Bilder in train/valid/val/test gefunden: {source}")
 
+    # Die Raspberry-Pi-App erwartet die US-Schreibweise. Der Export bleibt unverändert.
+    for category in merged["categories"]:
+        if category["name"].strip() == "aluminium-can":
+            category["name"] = "aluminum-can"
+
     # Erst nach der Pruefung schreiben. Quelldaten werden nur kopiert.
     destination.mkdir(parents=True)
     for image_path, filename in copies:

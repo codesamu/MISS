@@ -1,6 +1,6 @@
-# smartbin > smartbin-oe80n
-https://universe.roboflow.com/max-v4bqv/smartbin-oe80n
+# Smartbin > smartbin-omar0
+https://universe.roboflow.com/max-v4bqv/smartbin-omar0
 
 Provided by a Roboflow user
-License: CC BY 4.0
+License: Platform Dataset License 1.0
 

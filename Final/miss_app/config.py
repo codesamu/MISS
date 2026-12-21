@@ -15,8 +15,8 @@ class Config:
     plate: tuple = (0.18, 0.16, 0.82, 0.88)
     routes: dict = field(default_factory=lambda: {"plastic-bottle": "rf", "aluminum-can": "lf"})
     labels: dict = field(default_factory=lambda: {"plastic-bottle": "Plastikflasche", "aluminum-can": "Aludose"})
-    presence_confidence: float = 0.25
-    sort_confidence: float = 0.6
+    presence_confidence: float = 0.40
+    sort_confidence: float = 0.85
     stable_seconds: float = 1.0
     stable_frames: int = 3
     stable_iou: float = 0.85

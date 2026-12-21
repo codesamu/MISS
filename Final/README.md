@@ -8,6 +8,32 @@ Ziel ist der vorhandene Aufbau mit Raspberry Pi 4, Raspberry Pi OS **64 Bit**
 (Bookworm oder Trixie), OV5647-Kamera, ST7796-Display, FT6336U-Touch und
 zwei Servos. Die Anwendung läuft direkt auf dem SPI-Display, auch ohne Desktop.
 
+## Update vom 21.12.2026 auf einem eingerichteten Pi
+
+Das Paket `MISS-RaspberryPi.zip` enthält den Ordner `Final`. Die laufende
+Anwendung beenden und die ZIP im Home-Verzeichnis des Pi ablegen.
+Bei lokalen Änderungen an der Konfiguration diese vorher sichern.
+Im folgenden Beispiel wird der bisherige Stand vor dem Entpacken gesichert.
+
+```bash
+cd ~/MISS &&
+tar --exclude='Final/.venv' -czf "$HOME/MISS-vor-update-$(date +%Y%m%d-%H%M%S).tar.gz" Final &&
+python3 -m zipfile -e ~/MISS-RaspberryPi.zip . &&
+cd Final &&
+bash start.sh --check &&
+bash start.sh --dry-run
+```
+
+Die vorhandene `.venv` und die Protokolle bleiben erhalten. Bei einer
+Neuinstallation den Abschnitt unten befolgen. Der CPU-Test zeigt 40 % für
+die Erkennung, 85 % für die Freigabe und den Ausschnitt (101, 36, 527, 462).
+
+**Zuerst ohne Servos prüfen.** Bei einer Serie mit einer schwarz-gelben Dose
+gab es trotz der erhöhten Schwelle falsche PET-Freigaben. Diese Dose und
+weitere unbekannte Verpackungen vor dem Normalbetrieb ausprobieren.
+Bei zwei nahezu deckungsgleichen Boxen verschiedener Klassen bittet die
+App darum, den Gegenstand zu drehen. Dabei bleibt die Sortierung gesperrt.
+
 ## Einmal einrichten
 
 1. Mit `sudo raspi-config` unter **Interface Options** SPI und I2C einschalten.
@@ -94,8 +120,8 @@ Die Datei [miss_app/config.json](miss_app/config.json) enthält die Einstellunge
   vertikale zum Minimum. Die tatsächliche Richtung hängt vom Einbau ab.
 - `plate` legt links, oben, rechts und unten als Anteil des Kamerabildes fest.
   `show_plate` blendet die Umrandung auch im Normalbetrieb ein.
-- Ab 25 % Konfidenz zählt eine Erkennung auf der Platte. Genau eine Box muss
-  vollständig darin liegen und mindestens 60 % erreichen. Die Klasse und die
+- Ab 40 % Konfidenz zählt eine Erkennung auf der Platte. Genau eine Box muss
+  vollständig darin liegen und mindestens 85 % erreichen. Die Klasse und die
   Position müssen über mindestens drei neue Bilder und eine Sekunde stabil
   bleiben. Danach muss die Platte mindestens 0,5 Sekunden leer erkannt werden.
 - Die Rückmeldung per Touch ist zehn Sekunden möglich. Der Normalbetrieb
@@ -105,16 +131,22 @@ Die Datei [miss_app/config.json](miss_app/config.json) enthält die Einstellunge
 
 ## Modell und Stand der Prüfung
 
-`model/pet.pt` ist die eigenständige Kopie des besten YOLO26n-Modells aus
-Lauf `pet_wlyu7_6a`, Epoche 139, trainiert ohne vortrainierte Gewichte.
+`model/pet.pt` ist eine eigenständige Kopie von `last.pt` aus dem YOLO26n-Lauf
+`pet_8xmhw_y1`, Epoche 200, trainiert ohne vortrainierte Fremdgewichte.
 Ein späteres Training im Hauptprojekt ändert diese Kopie nicht.
 Der Betrieb benötigt weder einen Trainingsdatensatz noch einen Modelldownload.
 
-Am PC wurden die 32 Tests des Hauptprogramms, die CPU-Erkennung von Dose
-und Flasche sowie die Hardwareanbindung mit nachgebildeten Schnittstellen
-geprüft. Die Python-Abhängigkeiten wurden für ARM64 mit Python 3.11 und
-3.13 auf verfügbare Binärpakete geprüft. Das reale Zusammenspiel von Kamera,
-Touch, Display, Servos und Mechanik muss am aufgebauten Pi geprüft werden.
+Die Kamera liefert weiter 640 × 480 Pixel. Vor jeder Vorhersage schneidet
+`miss_app/vision.py` den Bereich von (101, 36) bis (527, 462) aus, rechts
+und unten exklusiv. Das entspricht dem Trainingsausschnitt (204, 72) bis
+(1068, 936) bei 1296 × 972 Pixeln. Andere Seitenverhältnisse als 4:3 werden
+abgewiesen. Die App rechnet die Boxen für Anzeige und Freigabe auf das volle
+Kamerabild zurück. Das kleinere Sortierfenster `plate` bleibt unverändert.
+
+Der [Modellvergleich](MODELLTEST.md) enthält die Ergebnisse des CPU-Tests
+und des simulierten Dry-Runs. Die sechs lokalen Tests laufen im Ordner
+`Final` mit `.venv/bin/python -m unittest discover -s tests`.
+Kamera, Display, Touch und Servos müssen am realen Aufbau geprüft werden.
 
 ## Fehler eingrenzen
 

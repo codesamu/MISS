@@ -14,7 +14,7 @@ from .config import PROJECT
 from .display import DamageDisplay, LatestDisplay
 from .servos import TimedSorter
 from .view import font, loading
-from .vision import BackgroundVision, predict
+from .vision import BackgroundVision, plate_bounds, predict
 
 
 def load_detector(config):
@@ -33,7 +33,10 @@ def load_detector(config):
         raise ValueError(f"Sortierziele in config.json passen nicht zu den Modellklassen {sorted(labels)}.")
     # First inference initializes PyTorch before the camera timeout starts.
     predict(detector, Image.new("RGB", (640, 480)), config)
-    print(f"CPU-Test erfolgreich: {config.model_path.name}, {', '.join(sorted(labels))}", flush=True)
+    print(f"CPU-Test erfolgreich: {config.model_path.name}, {', '.join(sorted(labels))}, "
+          f"Plattenausschnitt bei 640×480: {plate_bounds(640, 480)}", flush=True)
+    print(f"Erkennung ab {config.presence_confidence:.0%}, "
+          f"Sortierfreigabe ab {config.sort_confidence:.0%}", flush=True)
     return detector
 
 
@@ -59,7 +62,7 @@ def open_camera(resources):
     frame = camera.latest(timeout=10)
     if frame is None or camera.failed():
         raise RuntimeError("Kein Kamerabild. " + camera.failure_reason())
-    print(f"Kamerabild {frame.image.size}", flush=True)
+    print(f"Kamerabild {frame.image.size}, Plattenausschnitt {plate_bounds(*frame.image.size)}", flush=True)
     return camera
 
 
