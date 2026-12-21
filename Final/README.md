@@ -102,7 +102,7 @@ Servoimpulse aus. Nach der Freigabe gilt für alle Fächer dieselbe Reihenfolge.
 
 1. Nur der Drehservo (GPIO 16) dreht die Platte zum Zielfach.
 2. Nach 1,5 Sekunden (`rotation_seconds`) kippt der Kippservo (GPIO 20)
-   die Platte mit halbem Ausschlag. Für Kippen und Abwurf bleiben zusammen
+   die Platte mit 20 % des vollen Ausschlags. Für Kippen und Abwurf bleiben zusammen
    1,7 Sekunden.
 3. Der Kippservo stellt die Platte waagerecht. Nach 0,7 Sekunden
    (`servo_settle_seconds`) dreht der Drehservo zurück in die Mitte.
@@ -155,7 +155,7 @@ Die Datei [miss_app/config.json](miss_app/config.json) enthält die Einstellunge
   fährt bei `rf` zum Minimum, bei `lf` zum Maximum. Die tatsächliche Richtung
   hängt vom Einbau ab.
 - `tilt_fraction` bestimmt den Anteil des Kippwegs von der Mitte zur Endlage.
-  `0.5` ergibt für beide verwendeten Fächer den Stellwert −0,5. Mit `1.0`
+  `0.2` ergibt für beide verwendeten Fächer den Stellwert −0,2. Mit `1.0`
   wird wieder der volle Weg angesteuert. Der Drehweg bleibt unverändert.
 - `plate` legt links, oben, rechts und unten als Anteil des Kamerabildes fest.
   `show_plate` blendet die Umrandung auch im Normalbetrieb ein.

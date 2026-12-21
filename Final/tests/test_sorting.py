@@ -100,7 +100,7 @@ class ServoTests(unittest.TestCase):
             self.sorter.update(now)
         self.assertTrue(self.sorter.busy)
         self.assertEqual(self.axes.mock_calls, [
-            call.h(1), call.v(-0.5), call.v(0), call.h(0)])
+            call.h(1), call.v(-0.2), call.v(0), call.h(0)])
         self.sorter.update(16.5)
         self.assertFalse(self.sorter.busy)
         self.assertEqual(self.axes.mock_calls[-2:], [call.v.detach(), call.h.detach()])
@@ -113,8 +113,8 @@ class ServoTests(unittest.TestCase):
 
     def test_only_rotation_until_delay_passes_for_every_direction(self):
         for route, turn, tilt in (
-            ("rf", call.h(-1), call.v(-0.5)), ("lf", call.h(1), call.v(-0.5)),
-            ("rb", call.h(1), call.v(0.5)), ("lb", call.h(-1), call.v(0.5)),
+            ("rf", call.h(-1), call.v(-0.2)), ("lf", call.h(1), call.v(-0.2)),
+            ("rb", call.h(1), call.v(0.2)), ("lb", call.h(-1), call.v(0.2)),
         ):
             with self.subTest(route=route):
                 axes = Mock()
@@ -130,10 +130,10 @@ class ServoTests(unittest.TestCase):
         self.sorter.start("lf", 0)
         self.sorter.update(8)
         self.sorter.update(9.69)
-        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.5)])
+        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.2)])
         self.sorter.update(10)
         self.sorter.update(10.69)
-        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.5), call.v(0)])
+        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.2), call.v(0)])
         self.sorter.update(11)
         self.axes.h.assert_called_with(0)
 

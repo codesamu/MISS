@@ -24,7 +24,7 @@ class Config:
     feedback_seconds: float = 10.0
     max_observation_age: float = 2.5
     rotation_seconds: float = 1.5
-    tilt_fraction: float = 0.5
+    tilt_fraction: float = 0.2
     servo_settle_seconds: float = 0.7
     drop_seconds: float = 1.0
     show_plate: bool = False
