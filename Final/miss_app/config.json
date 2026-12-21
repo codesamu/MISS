@@ -12,6 +12,7 @@
   "feedback_seconds": 10.0,
   "max_observation_age": 2.5,
   "rotation_seconds": 1.5,
+  "tilt_fraction": 0.5,
   "servo_settle_seconds": 0.7,
   "drop_seconds": 1.0,
   "show_plate": false

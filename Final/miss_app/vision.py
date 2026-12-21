@@ -49,6 +49,7 @@ class BackgroundVision:
         self.camera, self.detector, self.config = camera, detector, config
         self.owns_camera = owns_camera
         self._queue = queue.Queue(maxsize=1)
+        self._requests = queue.SimpleQueue()
         self._stop = threading.Event()
         self.error = None
         self._thread = None
@@ -58,33 +59,40 @@ class BackgroundVision:
             self.camera.start()
         self._thread = threading.Thread(target=self._run, name="miss-inference", daemon=True)
         self._thread.start()
+        self.request_next()
+
+    def request_next(self, *, after=float("-inf")):
+        """Allow one prediction only after the previous result has been handled."""
+        self._requests.put(after)
+
+    def _fresh_frame(self, after, timeout):
+        deadline = time.perf_counter() + timeout
+        while not self._stop.is_set():
+            frame = self.camera.latest(timeout=0.1)
+            if frame is not None and frame.captured_at > after:
+                return frame
+            if self.camera.failed():
+                raise RuntimeError("Kameraprozess beendet: " + self.camera.failure_reason())
+            if time.perf_counter() > deadline:
+                raise RuntimeError("Kamera liefert keine aktuellen Bilder.")
+        return None
 
     def _run(self):
         sequence = 0
-        last_frame = time.perf_counter()
-        started = False
         try:
             while not self._stop.is_set():
-                frame = self.camera.latest(timeout=0.1)
-                if frame is None:
-                    if self.camera.failed():
-                        raise RuntimeError("Kameraprozess beendet: " + self.camera.failure_reason())
-                    if time.perf_counter() - last_frame > (10 if started else 15):
-                        raise RuntimeError("Kamera liefert keine Bilder.")
-                    continue
-                captured_at = getattr(frame, "captured_at", time.perf_counter())
+                # Never start another prediction speculatively: this result
+                # may trigger the first servo pulse on the UI thread.
+                after = self._requests.get()
+                if after is None:
+                    return
+                frame = self._fresh_frame(after, 10 if sequence else 15)
+                if frame is None or self._stop.is_set():
+                    return
                 source = frame.image.convert("RGB")
                 detections = predict(self.detector, source, self.config)
                 sequence += 1
-                packet = Observation(source, detections, captured_at, sequence)
-                if self._queue.full():
-                    try:
-                        self._queue.get_nowait()
-                    except queue.Empty:
-                        pass
-                self._queue.put_nowait(packet)
-                last_frame = time.perf_counter()
-                started = True
+                self._queue.put_nowait(Observation(source, detections, frame.captured_at, sequence))
         except Exception as error:
             self.error = error
 
@@ -96,6 +104,7 @@ class BackgroundVision:
 
     def close(self):
         self._stop.set()
+        self._requests.put(None)
         if self.owns_camera:
             self.camera.close()
         if self._thread and self._thread.is_alive():

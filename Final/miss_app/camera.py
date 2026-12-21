@@ -34,7 +34,7 @@ class MjpegCamera:
         self.height = height
         self.framerate = framerate
         self.sensor_mode = sensor_mode
-        self.frames: queue.Queue[CameraFrame] = queue.Queue(maxsize=2)
+        self.frames: queue.Queue[tuple[float, bytes]] = queue.Queue(maxsize=2)
         self.process: subprocess.Popen[bytes] | None = None
         self.reader_thread: threading.Thread | None = None
         self.stop_event = threading.Event()
@@ -77,13 +77,8 @@ class MjpegCamera:
             self._errors.append(re.sub(r"\x1b\[[0-9;]*m", "", line.decode(errors="replace").strip()))
 
     def _publish(self, jpeg: bytes) -> None:
-        received = time.perf_counter()
-        try:
-            image = Image.open(io.BytesIO(jpeg))
-            image.load()
-            frame = CameraFrame(image=image, captured_at=received)
-        except Exception:
-            return
+        # Drain the camera continuously, but decode only when a consumer asks.
+        frame = (time.perf_counter(), jpeg)
 
         if self.frames.full():
             try:
@@ -126,16 +121,24 @@ class MjpegCamera:
                 self._publish(jpeg)
 
     def latest(self, timeout: float) -> CameraFrame | None:
-        try:
-            frame = self.frames.get(timeout=timeout)
-        except queue.Empty:
-            return None
-
+        deadline = time.perf_counter() + timeout
         while True:
             try:
-                frame = self.frames.get_nowait()
+                received, jpeg = self.frames.get(timeout=max(0, deadline - time.perf_counter()))
             except queue.Empty:
-                return frame
+                return None
+            while True:
+                try:
+                    received, jpeg = self.frames.get_nowait()
+                except queue.Empty:
+                    break
+            try:
+                image = Image.open(io.BytesIO(jpeg))
+                image.load()
+                return CameraFrame(image=image, captured_at=received)
+            except (OSError, ValueError):
+                if time.perf_counter() >= deadline:
+                    return None
 
     def failed(self) -> bool:
         return self.process is not None and self.process.poll() is not None

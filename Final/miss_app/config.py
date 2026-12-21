@@ -24,6 +24,7 @@ class Config:
     feedback_seconds: float = 10.0
     max_observation_age: float = 2.5
     rotation_seconds: float = 1.5
+    tilt_fraction: float = 0.5
     servo_settle_seconds: float = 0.7
     drop_seconds: float = 1.0
     show_plate: bool = False
@@ -39,6 +40,8 @@ class Config:
             raise ValueError("Confidence: 0 < presence_confidence <= sort_confidence <= 1.")
         if not 0 < self.stable_iou <= 1:
             raise ValueError("stable_iou muss zwischen 0 und 1 liegen.")
+        if type(self.tilt_fraction) not in (int, float) or not 0 < self.tilt_fraction <= 1:
+            raise ValueError("tilt_fraction muss größer als 0 und höchstens 1 sein.")
         if not isinstance(self.stable_frames, int) or self.stable_frames < 2:
             raise ValueError("stable_frames muss eine ganze Zahl ab 2 sein.")
         for name in ("stable_seconds", "clear_seconds", "feedback_seconds", "max_observation_age",

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, call
 
-from miss_app.config import Config
+from miss_app.config import Config, load_config
 from miss_app.core import Detection, State, Workflow
 from miss_app.servos import TimedSorter
 
@@ -76,10 +76,21 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(self.sorter.start.call_count, 2)
 
 
+class RecordingServo:
+    def __init__(self, axis):
+        self.axis = axis
+        self.detach = axis.detach
+
+    def set_value(self, value):
+        self.axis(value)
+
+    value = property(fset=set_value)
+
+
 class ServoTests(unittest.TestCase):
     def setUp(self):
         self.axes = Mock()
-        self.sorter = TimedSorter(self.axes.h, self.axes.v, Config())
+        self.sorter = TimedSorter(RecordingServo(self.axes.h), RecordingServo(self.axes.v), Config())
 
     def test_no_idle_pulses_and_detach_after_settling(self):
         self.sorter.update(10)
@@ -89,7 +100,7 @@ class ServoTests(unittest.TestCase):
             self.sorter.update(now)
         self.assertTrue(self.sorter.busy)
         self.assertEqual(self.axes.mock_calls, [
-            call.h.max(), call.v.min(), call.v.mid(), call.h.mid()])
+            call.h(1), call.v(-0.5), call.v(0), call.h(0)])
         self.sorter.update(16.5)
         self.assertFalse(self.sorter.busy)
         self.assertEqual(self.axes.mock_calls[-2:], [call.v.detach(), call.h.detach()])
@@ -98,16 +109,16 @@ class ServoTests(unittest.TestCase):
         self.assertEqual(self.axes.mock_calls, [])
         self.sorter.start("rf", 101)
         self.sorter.update(102)
-        self.axes.h.min.assert_called_once()
+        self.axes.h.assert_called_once_with(-1)
 
     def test_only_rotation_until_delay_passes_for_every_direction(self):
         for route, turn, tilt in (
-            ("rf", call.h.min(), call.v.min()), ("lf", call.h.max(), call.v.min()),
-            ("rb", call.h.max(), call.v.max()), ("lb", call.h.min(), call.v.max()),
+            ("rf", call.h(-1), call.v(-0.5)), ("lf", call.h(1), call.v(-0.5)),
+            ("rb", call.h(1), call.v(0.5)), ("lb", call.h(-1), call.v(0.5)),
         ):
             with self.subTest(route=route):
                 axes = Mock()
-                sorter = TimedSorter(axes.h, axes.v, Config())
+                sorter = TimedSorter(RecordingServo(axes.h), RecordingServo(axes.v), load_config())
                 sorter.start(route, 0)
                 self.assertEqual(axes.mock_calls, [turn])
                 sorter.update(1.499)
@@ -119,12 +130,21 @@ class ServoTests(unittest.TestCase):
         self.sorter.start("lf", 0)
         self.sorter.update(8)
         self.sorter.update(9.69)
-        self.assertEqual(self.axes.mock_calls, [call.h.max(), call.v.min()])
+        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.5)])
         self.sorter.update(10)
         self.sorter.update(10.69)
-        self.assertEqual(self.axes.mock_calls, [call.h.max(), call.v.min(), call.v.mid()])
+        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.5), call.v(0)])
         self.sorter.update(11)
-        self.axes.h.mid.assert_called_once()
+        self.axes.h.assert_called_with(0)
+
+    def test_only_tilt_uses_configured_fraction(self):
+        self.sorter.config.tilt_fraction = 0.35
+        self.sorter.start("lf", 0)
+        self.sorter.update(1.5)
+        self.assertEqual(self.axes.mock_calls, [call.h(1), call.v(-0.35)])
+        for invalid in (0, -0.5, 1.1, True, None, float("nan")):
+            with self.assertRaises(ValueError):
+                Config(tilt_fraction=invalid)
 
     def test_cancel_stops_pulses_and_discards_later_steps(self):
         self.sorter.start("rf", 0)
@@ -135,7 +155,7 @@ class ServoTests(unittest.TestCase):
         self.assertFalse(self.sorter.busy)
 
     def test_both_outputs_released_on_start_failure(self):
-        self.axes.h.min.side_effect = RuntimeError("GPIO")
+        self.axes.h.side_effect = RuntimeError("GPIO")
         with self.assertRaises(RuntimeError):
             self.sorter.start("rf", 0)
         self.assertFalse(self.sorter.busy)

@@ -43,14 +43,21 @@ def run(display, touch, vision, sorter, config, log, sleep=time.sleep, *, diagno
         fresh_press = point is not None and not pressed
         pressed = point is not None
         try:
-            feedback_was_visible = machine.state == State.FEEDBACK
+            previous_state = machine.state
             machine.tick(now)
-            if fresh_press and feedback_was_visible and machine.state == State.FEEDBACK and renderer.can_vote(now):
+            if previous_state == State.SORTING and machine.state == State.FEEDBACK:
+                # Both axes have returned and detached. Exclude every image
+                # buffered while moving, and restart the result timeout.
+                last_packet = time.perf_counter()
+                vision.request_next(after=last_packet)
+                if diagnostics:
+                    print("Servos inaktiv. YOLO wartet auf ein neues Kamerabild.", flush=True)
+            if fresh_press and previous_state == State.FEEDBACK and machine.state == State.FEEDBACK and renderer.can_vote(now):
                 answer = vote_at(point)
                 if answer is not None:
                     if machine.vote(answer, now):
                         renderer.acknowledge(answer, now)
-            packet = vision.latest()
+            packet = vision.latest() if machine.state in (State.LIVE, State.FEEDBACK) else None
             if packet is not None:
                 now = time.perf_counter()
                 frame, detections = packet.frame, packet.detections
@@ -66,7 +73,11 @@ def run(display, touch, vision, sorter, config, log, sleep=time.sleep, *, diagno
                             status += f" ({progress:.0%})"
                         print(f"Bild {packet.sequence} | Alter {now - packet.captured_at:.2f} s | "
                               f"{found or 'keine Box'} | {status}", flush=True)
-            if machine.state != State.FAULT:
+                if machine.state in (State.LIVE, State.FEEDBACK):
+                    vision.request_next()
+                elif diagnostics and machine.state == State.SORTING:
+                    print("YOLO pausiert während der Sortierung.", flush=True)
+            if machine.state in (State.LIVE, State.FEEDBACK):
                 if vision.error is not None:
                     raise RuntimeError(str(vision.error))
                 if now - (last_packet if last_packet is not None else started_at) > (10 if last_packet is not None else 20):
@@ -77,7 +88,10 @@ def run(display, touch, vision, sorter, config, log, sleep=time.sleep, *, diagno
         state_observer = getattr(display, "set_state", None)
         if state_observer:
             state_observer(machine.state, now)
-        pointer = getattr(display, "pointer", point)
-        display.show_image(renderer.render(frame, detections, machine, config, time.perf_counter(), pointer))
+        # Send the static sorting image once. Continue ticking the sorter and
+        # draining touch input, without rendering or sending duplicate frames.
+        if machine.state != State.SORTING or renderer.state != State.SORTING:
+            pointer = getattr(display, "pointer", point)
+            display.show_image(renderer.render(frame, detections, machine, config, time.perf_counter(), pointer))
         # Spend the remaining frame budget waiting; rendering time is not added to it.
         sleep(max(0, 1 / 60 - (time.perf_counter() - frame_started)))

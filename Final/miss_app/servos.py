@@ -18,10 +18,6 @@ class TimedSorter:
         finally:
             self.horizontal.detach()
 
-    @staticmethod
-    def _move(servo, value):
-        getattr(servo, {-1: "min", 0: "mid", 1: "max"}[value])()
-
     def start(self, direction, now):
         if self.busy:
             raise RuntimeError("Eine Sortierbewegung läuft bereits.")
@@ -31,11 +27,13 @@ class TimedSorter:
         # Rotate first. The tilt servo stays detached for the entire turn.
         self.busy = True
         try:
-            self._move(self.horizontal, h)
+            self.horizontal.value = h
         except Exception:
             self.cancel()
             raise
-        self._steps = [(self.vertical, v, settle + self.config.drop_seconds),
+        # GPIO Zero uses 0 for centre and +/-1 for the two end positions.
+        tilt = v * self.config.tilt_fraction
+        self._steps = [(self.vertical, tilt, settle + self.config.drop_seconds),
                        (self.vertical, 0, settle),
                        (self.horizontal, 0, rotation),
                        (None, 0, 0)]
@@ -50,7 +48,7 @@ class TimedSorter:
             self.busy = False
             self.on_complete()
             return
-        self._move(servo, value)
+        servo.value = value
         # A delayed UI tick must not compress physical servo settling times.
         self._due = now + delay
 

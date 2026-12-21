@@ -102,11 +102,24 @@ Servoimpulse aus. Nach der Freigabe gilt für alle Fächer dieselbe Reihenfolge.
 
 1. Nur der Drehservo (GPIO 16) dreht die Platte zum Zielfach.
 2. Nach 1,5 Sekunden (`rotation_seconds`) kippt der Kippservo (GPIO 20)
-   die Platte. Für Kippen und Abwurf bleiben zusammen 1,7 Sekunden.
+   die Platte mit halbem Ausschlag. Für Kippen und Abwurf bleiben zusammen
+   1,7 Sekunden.
 3. Der Kippservo stellt die Platte waagerecht. Nach 0,7 Sekunden
    (`servo_settle_seconds`) dreht der Drehservo zurück in die Mitte.
 4. Nach weiteren 1,5 Sekunden beendet die App die Steuerimpulse beider
    Achsen mit `detach()`. Die Versorgung bleibt angeschlossen.
+
+Während dieses Ablaufs bleibt YOLO im Arbeitsspeicher. Nach jeder Vorhersage
+wartet die Erkennung auf die Freigabe für das nächste Bild. So kann beim
+ersten Drehbefehl keine weitere Vorhersage parallel laufen. Bis beide
+Servos inaktiv sind, zeigt das Display das letzte Bild mit „Wird sortiert“.
+Die Kamera läuft weiter. Die App liest die komprimierten Kameradaten,
+ohne während der Bewegung Bilder zu dekodieren oder auszuwerten.
+
+Mit Beginn der Rückmeldung verarbeitet dasselbe Modell wieder frische
+Kamerabilder. Aufnahmen aus der Bewegung zählen nicht für die Leerprüfung.
+Im Dry-Run meldet das Terminal Beginn und Ende der Pause. Ob die geringere
+Rechenlast das Zittern reduziert, muss am realen Aufbau geprüft werden.
 
 Die Steuerung arbeitet zeitgesteuert ohne Positionssensor. Vor dem ersten
 Einsatz die waagerechte Ausgangslage und die tatsächlichen Stellzeiten
@@ -138,9 +151,12 @@ Alle GPIO-Nummern beziehen sich auf BCM. Die Zuordnung stammt aus dem Projekt.
 Die Datei [miss_app/config.json](miss_app/config.json) enthält die Einstellungen.
 Änderungen werden beim nächsten Start geladen.
 
-- `routes` ordnet Plastikflaschen `rf` und Aludosen `lf` zu. Bei `rf` fahren
-  beide Achsen zum Minimum, bei `lf` die horizontale zum Maximum und die
-  vertikale zum Minimum. Die tatsächliche Richtung hängt vom Einbau ab.
+- `routes` ordnet Plastikflaschen `rf` und Aludosen `lf` zu. Der Drehservo
+  fährt bei `rf` zum Minimum, bei `lf` zum Maximum. Die tatsächliche Richtung
+  hängt vom Einbau ab.
+- `tilt_fraction` bestimmt den Anteil des Kippwegs von der Mitte zur Endlage.
+  `0.5` ergibt für beide verwendeten Fächer den Stellwert −0,5. Mit `1.0`
+  wird wieder der volle Weg angesteuert. Der Drehweg bleibt unverändert.
 - `plate` legt links, oben, rechts und unten als Anteil des Kamerabildes fest.
   `show_plate` blendet die Umrandung auch im Normalbetrieb ein.
 - Ab 40 % Konfidenz zählt eine Erkennung auf der Platte. Genau eine Box muss

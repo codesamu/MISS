@@ -485,16 +485,9 @@ def live(frame, detections, machine, config, now=0, animate=True):
         center(draw, (240, 304), subtitle, 17, MUTED)
     else:
         center(draw, (240, 292), message, 20, WHITE, max_width=438)
-    if machine.state == State.SORTING and animate:
-        sorting_spinner(image, now)
-    elif animate and progress is not None:
+    if animate and progress is not None:
         draw_stability(image, progress)
     return image
-
-
-def sorting_spinner(image, now):
-    a = now * 220 % 360
-    ImageDraw.Draw(image).arc((226, 230, 254, 258), a, a + 250, fill=MINT, width=2)
 
 
 @lru_cache(maxsize=1)
@@ -564,7 +557,8 @@ class Renderer:
 
     def render(self, frame, detections, machine, config, now, pointer=None):
         if machine.state != self.state:
-            self.previous = self.last_frame
+            # Sorting has a single display update, so skip the crossfade into it.
+            self.previous = None if machine.state == State.SORTING else self.last_frame
             self.changed_at = now
             self.state = machine.state
         progress = stability_progress(machine, now)
@@ -578,8 +572,6 @@ class Renderer:
                 self._live_key = key
                 self._live_inputs = (frame, detections)
                 self._live_image = image.copy()
-        if machine.state == State.SORTING:
-            sorting_spinner(image, now)
         if progress is not None and camera_scene:
             if self._stability_at is None or progress < self._stability_shown:
                 self._stability_shown = progress

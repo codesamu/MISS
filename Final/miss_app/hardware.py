@@ -90,10 +90,10 @@ def loading_animation(display):
 class InactiveServo:
     """Same timing as the real cycle, without opening either actuator pin."""
 
-    def mid(self):
-        pass
+    value = None
 
-    min = max = detach = mid
+    def detach(self):
+        self.value = None
 
 
 class TestDisplay:
