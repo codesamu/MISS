@@ -1,8 +1,11 @@
+from contextlib import ExitStack
+import sys
 import unittest
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 from miss_app.config import Config, load_config
 from miss_app.core import Detection, State, Workflow
+from miss_app.hardware import open_tilt_servo
 from miss_app.servos import TimedSorter
 
 
@@ -161,3 +164,51 @@ class ServoTests(unittest.TestCase):
         self.assertFalse(self.sorter.busy)
         self.axes.v.detach.assert_called_once()
         self.axes.h.detach.assert_called_once()
+
+
+class TiltDriverTests(unittest.TestCase):
+    def setUp(self):
+        self.driver = Mock()
+        self.driver.gpiochip_open.return_value = 7
+        self.driver.gpio_claim_output.return_value = 0
+        self.driver.tx_servo.return_value = 1
+        module = patch.dict(sys.modules, {"lgpio": self.driver})
+        module.start()
+        self.addCleanup(module.stop)
+
+    def test_tilt_and_neutral_are_distinct_on_the_actual_driver_path(self):
+        config = load_config()
+        for route in config.routes.values():
+            with self.subTest(route=route), ExitStack() as resources:
+                self.driver.reset_mock()
+                tilt = open_tilt_servo(resources, config)
+                self.driver.gpio_claim_output.assert_called_once_with(7, 20, 0)
+                sorter = TimedSorter(Mock(), tilt, config)
+                sorter.start(route, 0)
+                sorter.update(1.499)
+                self.driver.tx_servo.assert_not_called()
+                for now in (1.5, 3.3, 4.1, 5.7):
+                    sorter.update(now)
+                self.assertEqual(self.driver.tx_servo.call_args_list, [
+                    call(7, 20, 1400, 50), call(7, 20, 1500, 50), call(7, 20, 0, 50)])
+                self.assertFalse(sorter.busy)
+            self.driver.gpio_free.assert_called_once_with(7, 20)
+            self.driver.gpiochip_close.assert_called_once_with(7)
+
+    def test_rejects_full_travel_and_releases_on_abort(self):
+        with ExitStack() as resources:
+            tilt = open_tilt_servo(resources, load_config())
+            for value in (-1, 1, -.21, .21, float("nan")):
+                with self.assertRaises(ValueError):
+                    tilt.value = value
+            self.driver.tx_servo.assert_not_called()
+            tilt.value = -.2
+        self.assertEqual(self.driver.tx_servo.call_args_list, [
+            call(7, 20, 1400, 50), call(7, 20, 0, 50)])
+
+    def test_claim_failure_never_sends_pulses(self):
+        self.driver.gpio_claim_output.return_value = -1
+        with self.assertRaises(RuntimeError), ExitStack() as resources:
+            open_tilt_servo(resources, load_config())
+        self.driver.tx_servo.assert_not_called()
+        self.driver.gpiochip_close.assert_called_once_with(7)

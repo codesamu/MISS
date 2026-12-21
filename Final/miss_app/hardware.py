@@ -12,7 +12,7 @@ from .app import EventLog, run
 from .camera import MjpegCamera
 from .config import PROJECT
 from .display import DamageDisplay, LatestDisplay
-from .servos import TimedSorter
+from .servos import TILT_PIN, TiltServo, TimedSorter
 from .view import font, loading
 from .vision import BackgroundVision, plate_bounds, predict
 
@@ -42,9 +42,12 @@ def load_detector(config):
 
 def check_pi():
     import gpiozero
+    import lgpio
     import smbus
     import spidev
 
+    if not callable(getattr(lgpio, "tx_servo", None)):
+        raise RuntimeError("Die installierte lgpio-Version unterstützt tx_servo nicht.")
     for path in ("/dev/spidev0.0", "/dev/i2c-1", "/dev/gpiochip0"):
         if not os.access(path, os.R_OK | os.W_OK):
             raise RuntimeError(f"{path} fehlt oder ist nicht zugänglich. SPI, I²C und Berechtigungen prüfen.")
@@ -85,6 +88,30 @@ def loading_animation(display):
     finally:
         stop.set()
         thread.join()
+
+
+def open_tilt_servo(resources, config):
+    import lgpio
+
+    # Raspberry Pi 4: claim only GPIO 20. The display and rotation servo
+    # continue using GPIO Zero on their own lines.
+    handle = lgpio.gpiochip_open(0)
+    if handle < 0:
+        raise RuntimeError(f"gpiochip0 konnte nicht geöffnet werden ({handle}).")
+    resources.callback(lgpio.gpiochip_close, handle)
+    if lgpio.gpio_claim_output(handle, TILT_PIN, 0) < 0:
+        raise RuntimeError(f"GPIO {TILT_PIN} konnte nicht reserviert werden.")
+    resources.callback(lgpio.gpio_free, handle, TILT_PIN)
+
+    def write_us(pulse):
+        result = lgpio.tx_servo(handle, TILT_PIN, pulse, 50)
+        if result < 0:
+            raise RuntimeError(f"Kippservo GPIO {TILT_PIN}: lgpio-Fehler {result}")
+        print(f"Kippservo GPIO {TILT_PIN} | Sollwert {pulse} µs", flush=True)
+
+    servo = TiltServo(write_us, config.tilt_fraction)
+    resources.callback(servo.detach)
+    return servo
 
 
 class InactiveServo:
@@ -130,7 +157,7 @@ def run_hardware(config, dry_run=False):
         else:
             from gpiozero import Servo
             horizontal = resources.enter_context(Servo(16, initial_value=None))
-            vertical = resources.enter_context(Servo(20, initial_value=None))
+            vertical = open_tilt_servo(resources, config)
         sorter = TimedSorter(horizontal, vertical, config)
         resources.callback(sorter.cancel)
         log_file = "test.jsonl" if dry_run else "feedback.jsonl"

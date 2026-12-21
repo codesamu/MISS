@@ -20,6 +20,7 @@ cd ~/MISS &&
 tar --exclude='Final/.venv' -czf "$HOME/MISS-vor-update-$(date +%Y%m%d-%H%M%S).tar.gz" Final &&
 python3 -m zipfile -e ~/MISS-RaspberryPi.zip . &&
 cd Final &&
+bash start.sh --check-servos &&
 bash start.sh --check &&
 bash start.sh --dry-run
 ```
@@ -92,6 +93,35 @@ Die ZIP-Datei in `data/` enthält die unveränderten Kamerabilder als PNG und
 `diagnose.json` mit Zeitabständen, Boxen, Messwerten, Einstellungen und
 Modellprüfsumme. Sie bleibt lokal. Vor dem Teilen den Bildinhalt prüfen.
 Die Diagnose verändert weder das Modell noch die Schwellenwerte.
+
+## Kippservo HS-311 prüfen
+
+Wenn die Platte bis zum Anschlag fährt oder nicht zurückkommt, den
+Normalbetrieb stoppen. Im installierten Ordner `~/MISS/Final` zeigt
+`bash start.sh --check-servos` den Pfad zur Konfiguration und die
+berechneten Kippbefehle ohne GPIO-Zugriff. Bei der mitgelieferten
+Konfiguration gelten für `lf` und `rf` dieselben Sollwerte.
+
+| GPIO 20 | Sollwert |
+|---|---:|
+| Kippen bei 20 % | 1.400 µs |
+| Mitte | 1.500 µs |
+| Impulse aus | 0 µs |
+
+Die Kippachse verwendet [lgpio.tx_servo](https://abyz.me.uk/lg/py_lgpio.html#tx_servo)
+mit 50 Hz. Damit entfällt die Umrechnung auf ganzzahlige Tastgrade im
+[LGPIO-Treiber von GPIO Zero](https://gpiozero.readthedocs.io/en/stable/_modules/gpiozero/pins/lgpio.html).
+Die Prüfung am PC erfasst die Sollwerte, keine gemessenen Impulse oder
+Plattenwinkel. Die 20 % beziehen sich auf den Stellbereich ab Mitte.
+Laut [Datenblatt des HS-311](https://hitecrcd.co.jp/material/spec_sheet/servo/31311.pdf)
+entsprechen 100 µs Abweichung von der Mitte rechnerisch etwa 10° an der
+Servowelle. Der Plattenwinkel hängt vom Gestänge und dessen Ausgangslage ab.
+
+Wenn die Platte trotz korrekter Sollwerte ganz herunterfährt, vor einer
+erneuten Sortierung die Zuordnung der Signalleitungen, den tatsächlichen
+Impuls an GPIO 20 und die Mechanik überprüfen. Die Positionsrückmeldung
+der Platte fehlt. Ein Softwarelimit allein schützt nicht vor einem
+mechanischen Anschlag.
 
 ## Normalbetrieb
 
