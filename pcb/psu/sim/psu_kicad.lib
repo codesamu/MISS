@@ -1,0 +1,52 @@
+* KiCad simulation models for pcb/psu/psu.kicad_sch
+* Averaged behavioral models. Not vendor switching models.
+*
+* ---------- U2: AP64501 5 A synchronous buck (averaged current-mode) ----------
+* Pin order matches U2 symbol pins: 1=BST 2=VIN 3=EN 4=SS 5=FB 6=COMP 7=GND 8=SW 9=EP
+* Soft-start: 5 uA into external C4 (10 nF) -> 0.8 V in 1.6 ms.
+* Feedback: external R2/R3 sets Vout = 0.8 V * (1 + 52.3k/10k) = 4.984 V.
+* Compensation: external R4/C5 on COMP.
+.subckt AP64501_KICAD BST VIN EN SS FB COMP GND SW EP
+Ben enok GND V = min(max((V(EN)-0.8)/0.2,0),1) * min(max((V(VIN)-3.5)/0.3,0),1)
+Iss GND SS 5u
+Bref ref GND V = min(0.8, max(0, V(SS))) * V(enok)
+Bea GND COMP I = 1m*(V(ref)-V(FB))*V(enok)
+* Current command with 2 us lag
+Bcmd GND ilnode I = 25*V(COMP)*V(enok)
+Ril ilnode GND 1
+Cil ilnode GND 2u
+* Output current into SW pin (through external L1 to +5V)
+Bout GND SW I = V(ilnode)
+* Input current from VIN (power balance + 10 % loss allowance)
+Bin VIN GND I = V(ilnode)*max(V(SW),0)*1.10/max(V(VIN),0.1) + 40u*V(enok)
+* High-value resistors keep unused nodes defined
+Rbst BST SW 1G
+Rep EP GND 1G
+Rcomp COMP GND 1G
+.ends AP64501_KICAD
+*
+* ---------- U3: AMS1117-3.3 LDO (averaged) ----------
+* Model pins: VIN GND VOUT. Symbol mapping: 1=GND 2=VOUT 3=VIN.
+.subckt AMS1117_33_KICAD VIN GND VOUT
+Bout int GND V = min(3.3, max(0, V(VIN)-1.0))
+Rout int out_s 0.03
+Vsense out_s VOUT DC 0
+Bdraw VIN GND I = I(Vsense) + 5m
+.ends AMS1117_33_KICAD
+*
+* ---------- F1: 4 A fuse (series resistance only) ----------
+.subckt FUSE_4A A B
+Rfuse A B 0.02
+.ends FUSE_4A
+*
+* ---------- Q1: P-FET reverse-polarity protection (on-resistance) ----------
+* Pins: 1=G 2=D 3=S. Gate pulled down by R1 -> FET on, about 15 mOhm.
+.subckt PMOS_REVPROT G D S
+Rds D S 0.015
+Rgs G S 10Meg
+Rgd G D 10Meg
+.ends PMOS_REVPROT
+*
+* ---------- D1: BZT52C12 12 V zener ----------
+* Symbol pins: 1=K (cathode) 2=A (anode)
+.model BZT52C12 D (IS=1e-9 N=1 RS=0.5 BV=12 IBV=5m CJO=50p)

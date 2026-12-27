@@ -1,10 +1,10 @@
 {
-  "host": "PC-Max",
-  "user": "maxig",
-  "app": "0.75.0",
-  "pid": 35636,
-  "opened": 1798386811,
-  "refreshed": 1798387105,
-  "process_started": 1798386169,
-  "process_exe": "solidcraft.exe"
+  "host": "Samuels-MacBook-Air.local",
+  "user": "samuelfronthaler",
+  "app": "0.68.0",
+  "pid": 86526,
+  "opened": 1798388701,
+  "refreshed": 1798402206,
+  "process_started": 1798366185,
+  "process_exe": "SolidCraft"
 }

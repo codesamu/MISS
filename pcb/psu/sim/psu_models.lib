@@ -1,0 +1,46 @@
+* Behavioral simulation models for the 12V -> 5V -> 3.3V PSU board.
+* These are averaged / simplified models. They are NOT vendor switching models.
+*
+* AP64501_AVG:
+*   - Soft-start ramp from external C4 (10 nF): internal 5 uA into SS pin -> 0.8 V in 1.6 ms
+*   - Error amplifier with transconductance gm = 1 mS, driving external COMP network
+*     (R4 = 15.8 k, C5 = 2.7 nF) -> type-II compensation, zero at 3.7 kHz
+*   - Inner current loop: Iout = Gmod * V(COMP), Gmod = 25 A/V, 2 us lag
+*   - Feedback divider R2/R3 is external; controller regulates V(FB) = 0.8 V
+*   - Input current scales by Vout/Vin * 1.10 (approx. 90 % efficiency / losses)
+*   - No switching ripple, no slope compensation, no cycle-by-cycle current limit
+*
+.subckt AP64501_AVG VIN EN FB SS COMP GND SW OUT
+* Soft-start reference: external C4 on SS is charged by 5 uA
+Iss GND SS 5u
+* Reference clamps at 0.8 V
+* Enable / UVLO factor (EN pin and VIN)
+Ben enok GND V = min(max((V(EN)-0.8)/0.2,0),1) * min(max((V(VIN)-3.5)/0.3,0),1)
+* Reference clamps at 0.8 V; held at 0 V until enabled (prevents COMP wind-up)
+Bref ref GND V = min(0.8, max(0, V(SS))) * V(enok)
+* Error amplifier: current output into external R4/C5 on COMP
+Bea GND COMP I = 1m*(V(ref)-V(FB))*V(enok)
+* Current command with 2 us first-order lag (Ril*Cil)
+Bcmd GND ilnode I = 25*V(COMP)*V(enok)
+Ril ilnode GND 1
+Cil ilnode GND 2u
+* Output current injected into SW node (then through external L1 to +5V)
+Bout GND SW I = V(ilnode)
+* Input current drawn from VIN (power balance + 10 % loss allowance)
+Bin VIN GND I = V(ilnode)*V(OUT)*1.10/max(V(VIN),0.1) + 40u*V(enok)
+* Keep COMP node from floating if external network is missing
+Rcomp COMP GND 1G
+.ends AP64501_AVG
+*
+* AMS1117-3.3_AVG:
+*   - 3.3 V output when VIN is high enough; ~1.0 V dropout
+*   - 30 mOhm output resistance; 5 mA quiescent current drawn from VIN
+*   - Input current reflects output current (power balance)
+*   - Current limit and transient details are not modeled
+*
+.subckt AMS1117_33_AVG VIN GND VOUT
+Bout int GND V = min(3.3, max(0, V(VIN)-1.0))
+Rout int out_s 0.03
+Vsense out_s VOUT DC 0
+Bdraw VIN GND I = I(Vsense) + 5m
+.ends AMS1117_33_AVG

@@ -1,0 +1,108 @@
+* PSU board simulation: 12 V in -> AP64501 5 V buck -> AMS1117 3.3 V LDO
+* Mirrors the schematic values. Uses averaged behavioral models in psu_models.lib.
+*
+* Test loads (assumed, change if your real loads differ):
+*   +5V: 1.8 A nominal (2.78 ohm), pulses to 3.6 A (1.39 ohm) at 20..25 ms
+*   +3V3: 0.1 A nominal (33 ohm), pulses to 0.5 A (6.6 ohm) at 18..25 ms
+*   Total +5V current (buck output, incl. LDO input): ~1.9 A nominal, ~4.1 A peak.
+*
+.include psu_models.lib
+.options method=gear reltol=1e-4 abstol=1e-9 vntol=1e-6
+
+* 12 V source with a 0.5 ms rise (smooth turn-on)
+Vin1 in_src 0 PWL(0 0 0.5m 12)
+
+* F1 fuse (20 mOhm) + Q1 P-FET on-resistance (15 mOhm)
+Rfuse in_src vin_f 0.02
+Rq1 vin_f vin 0.015
+
+* Input caps C1, C2: 10 uF / 50 V each, ESR 5 mOhm
+C1 vin n_c1 10u
+Rc1 n_c1 0 0.005
+C2 vin n_c2 10u
+Rc2 n_c2 0 0.005
+
+* U2 AP64501 average model (VIN EN FB SS COMP GND SW OUT)
+Xdut vin vin fb ss comp 0 sw out5 AP64501_AVG
+
+* Soft-start cap C4 = 10 nF
+C4 ss 0 10n
+
+* L1 = 3.3 uH, DCR 10 mOhm (0V source Vsen5 measures output current)
+L1 sw n_l1 3.3u
+Rl1 n_l1 n_l1b 0.01
+Vsen5 n_l1b out5 DC 0
+
+* Feedback divider R2 = 52.3 k, R3 = 10 k -> 0.8 V * (1 + 52.3/10) = 4.984 V
+R2 out5 fb 52.3k
+R3 fb 0 10k
+
+* Loop compensation R4 = 15.8 k, C5 = 2.7 nF
+R4 comp comp_rc 15.8k
+C5 comp_rc 0 2.7n
+
+* Output ceramic caps C7, C8, C9: 22 uF each, ESR 5 mOhm
+C7 out5 n_c7 22u
+Rc7 n_c7 0 0.005
+C8 out5 n_c8 22u
+Rc8 n_c8 0 0.005
+C9 out5 n_c9 22u
+Rc9 n_c9 0 0.005
+
+* Bulk cap C10: 1000 uF, ESR 50 mOhm
+C10 out5 n_c10 1000u
+Rc10 n_c10 0 0.05
+
+* ESP32 decoupling C13 (10 uF) + C14 (100 nF) on +5V
+C13 out5 n_c13 10u
+Rc13 n_c13 0 0.01
+C14 out5 n_c14 100n
+Rc14 n_c14 0 0.01
+
+* 5 V load: 1.8 A nominal -> 3.6 A peak pulse (20..25 ms)
+Vctl5 ctl5 0 PWL(0 0 19.99m 0 20.00m 1 25.00m 1 25.01m 0)
+Bload5 out5 0 I = V(out5)/(2.78 - 1.39*V(ctl5))
+
+* U3 AMS1117-3.3 average model (VIN GND VOUT)
+Xu3 out5 0 out3 AMS1117_33_AVG
+
+* LDO input cap C11 10 uF, output cap C12 22 uF
+C11 out5 n_c11 10u
+Rc11 n_c11 0 0.01
+C12 out3 n_c12 22u
+Rc12 n_c12 0 0.005
+
+* 3.3 V load: 0.1 A nominal -> 0.5 A peak pulse (18..25 ms)
+Vctl3 ctl3 0 PWL(0 0 17.99m 0 18.00m 1 25.00m 1 25.01m 0)
+Bload3 out3 0 I = V(out3)/(33 - 26.4*V(ctl3))
+
+* Transient: 35 ms, 5 us step, UIC (start from zero)
+.tran 5u 35m 0 10u uic
+
+.meas tran v5_nom AVG V(out5) FROM=15m TO=17.5m
+.meas tran v5_nom_min MIN V(out5) FROM=15m TO=17.5m
+.meas tran v5_nom_max MAX V(out5) FROM=15m TO=17.5m
+.meas tran v5_peak_trough MIN V(out5) FROM=20m TO=25m
+.meas tran v5_peak_avg AVG V(out5) FROM=22m TO=24.5m
+.meas tran v3_nom AVG V(out3) FROM=15m TO=17.5m
+.meas tran v3_nom_min MIN V(out3) FROM=15m TO=17.5m
+.meas tran v3_nom_max MAX V(out3) FROM=15m TO=17.5m
+.meas tran v3_peak_trough MIN V(out3) FROM=18m TO=23m
+.meas tran v3_peak_avg AVG V(out3) FROM=20m TO=22.5m
+.meas tran i12_nom AVG I(Vin1) FROM=15m TO=17.5m
+.meas tran i12_peak AVG I(Vin1) FROM=22m TO=24.5m
+.meas tran i5_nom AVG I(Vsen5) FROM=15m TO=17.5m
+.meas tran i5_peak AVG I(Vsen5) FROM=22m TO=24.5m
+.meas tran t5_start WHEN V(out5)=4.9 RISE=1
+.meas tran t3_start WHEN V(out3)=3.2 RISE=1
+.meas tran v5_max_start MAX V(out5) FROM=0 TO=15m
+.meas tran v3_max_start MAX V(out3) FROM=0 TO=15m
+
+.control
+set wr_singlescale
+set wr_vecnames
+run
+wrdata psu_sim_data.txt V(out5) V(out3) I(Vin1) I(Vsen5)
+quit
+.endc
+.end
