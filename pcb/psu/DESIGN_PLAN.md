@@ -5,9 +5,11 @@ Project: `pcb/psu/psu.kicad_pro`
 Target: 12 V in → 5 V (servos + WS2812 LED strip + ESP32) and 3.3 V
 aux out, 2-layer PCB, hand-solder friendly, EU/Austria sourceable parts.
 
-Status: **schematic done, footprints assigned, PCB layout not started.**
+Status: **schematic done, footprints assigned, PCB layout and routing done.**
 `psu.pdf` is the rendered schematic. ERC: 0 electrical errors (one
-library-mismatch warning on the local AP64501 symbol, see §7).
+library-mismatch warning on the local AP64501 symbol, see §7). PCB: 96 × 64 mm,
+2 layers, GND pours on both layers, DRC 0 errors / 0 unconnected.
+Preview: `psu_pcb_preview.png`; JLC-ready Gerbers: `psu_jlcpcb_gerbers.zip`.
 
 ---
 
@@ -301,10 +303,14 @@ Notes:
 2. Net labels and block text annotations — **done**.
 3. Footprints — **assigned for all 30 components**; project libraries
    `psu_custom.kicad_sym` and `psu_footprints.pretty` are in `pcb/psu/`.
-4. Board outline / PCB footprint import — next (Tools → Update PCB from
-   Schematic).
-5. Placement and routing — per section 5.
-6. DRC, Gerbers, bring-up test — after layout.
+4. Board outline — **done** (compact 96 × 64 mm outline; all 29 footprints
+   placed in six labelled blocks).
+5. Placement and routing — **done** (2 layers, 0.3 mm minimum track,
+   0.6/0.3 mm vias, wide 1.5 mm 12 V / +5V rails, GND pours on top and bottom,
+   antenna keep-out, DRC 0 errors, 0 unconnected; only 2 library-mismatch
+   warnings for the intentional U2 thermal-via and U1 silk tweaks).
+6. Gerbers produced — **done** (`gerbers/` and `psu_jlcpcb_gerbers.zip`,
+   JLC 2-layer 1.6 mm, ≤100 × 100 mm tier). Bring-up test — after assembly.
 
 ---
 

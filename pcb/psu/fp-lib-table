@@ -1,4 +1,4 @@
 (fp_lib_table
 	(version 7)
-	(lib (name "psu_footprints")(type "KiCad")(uri "${KIPRJMOD}/psu_footprints.pretty")(options "")(descr "Project footprints"))
+	(lib (name "psu_footprints") (type "KiCad") (uri "${KIPRJMOD}/psu_footprints.pretty") (options "") (descr "Project footprints"))
 )

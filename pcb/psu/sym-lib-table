@@ -1,4 +1,4 @@
 (sym_lib_table
 	(version 7)
-	(lib (name "psu_custom")(type "KiCad")(uri "${KIPRJMOD}/psu_custom.kicad_sym")(options "")(descr "Project symbols"))
+	(lib (name "psu_custom") (type "KiCad") (uri "${KIPRJMOD}/psu_custom.kicad_sym") (options "") (descr "Project symbols"))
 )
