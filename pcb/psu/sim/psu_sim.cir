@@ -1,10 +1,14 @@
-* PSU board simulation: 12 V in -> AP64501 5 V buck -> AMS1117 3.3 V LDO
-* Mirrors the schematic values. Uses averaged behavioral models in psu_models.lib.
+* PSU board simulation (rev 3): 12 V in -> SW4 main switch -> AP64501 5 V buck
+* -> 3 load switches (SW1 servos, SW2 ESP32, SW3 WS2812 strip) + 5 status LEDs.
+* Mirrors the rev 2 schematic values. Uses averaged behavioral models in psu_models.lib.
 *
 * Test loads (assumed, change if your real loads differ):
-*   +5V: 1.8 A nominal (2.78 ohm), pulses to 3.6 A (1.39 ohm) at 20..25 ms
-*   +3V3: 0.1 A nominal (33 ohm), pulses to 0.5 A (6.6 ohm) at 18..25 ms
-*   Total +5V current (buck output, incl. LDO input): ~1.9 A nominal, ~4.1 A peak.
+*   SW1 5V_SERVO: 1.0 A nominal (5 ohm for 2 servos), pulses to 3.0 A (1.67 ohm) at 20..25 ms
+*   SW2 5V_ESP  : 0.4 A constant (12.5 ohm, ESP32 DevKit)
+*   SW3 5V_LED  : 0.5 A constant (10 ohm, WS2812 strip)
+*   Total +5V current (buck output): 1.9 A nominal, 3.9 A peak.
+*   Status LEDs (D2..D6): LED_GREEN model, about 2 mA each.
+*   SW4 (main) drops about 0.1 V at the 1.75 A input peak; SW1..SW3 each 50 mOhm.
 *
 .include psu_models.lib
 .options method=gear reltol=1e-4 abstol=1e-9 vntol=1e-6
@@ -16,14 +20,17 @@ Vin1 in_src 0 PWL(0 0 0.5m 12)
 Rfuse in_src vin_f 0.02
 Rq1 vin_f vin 0.015
 
+* SW4 main switch: VIN -> VIN_SW (50 mOhm, ON position)
+Xsw4 vin_sw vin nc_sw4 SW_SPDT_KICAD
+
 * Input caps C1, C2: 10 uF / 50 V each, ESR 5 mOhm
-C1 vin n_c1 10u
+C1 vin_sw n_c1 10u
 Rc1 n_c1 0 0.005
-C2 vin n_c2 10u
+C2 vin_sw n_c2 10u
 Rc2 n_c2 0 0.005
 
 * U2 AP64501 average model (VIN EN FB SS COMP GND SW OUT)
-Xdut vin vin fb ss comp 0 sw out5 AP64501_AVG
+Xdut vin_sw vin_sw fb ss comp 0 sw out5 AP64501_AVG
 
 * Soft-start cap C4 = 10 nF
 C4 ss 0 10n
@@ -41,40 +48,60 @@ R3 fb 0 10k
 R4 comp comp_rc 15.8k
 C5 comp_rc 0 2.7n
 
-* Output ceramic caps C7, C8, C9: 22 uF each, ESR 5 mOhm
+* Output ceramic caps C6, C7, C8: 22 uF each, ESR 5 mOhm
+C6 out5 n_c6 22u
+Rc6 n_c6 0 0.005
 C7 out5 n_c7 22u
 Rc7 n_c7 0 0.005
 C8 out5 n_c8 22u
 Rc8 n_c8 0 0.005
-C9 out5 n_c9 22u
-Rc9 n_c9 0 0.005
 
-* Bulk cap C10: 1000 uF, ESR 50 mOhm
-C10 out5 n_c10 1000u
-Rc10 n_c10 0 0.05
+* Bulk cap C9: 1000 uF, ESR 50 mOhm (stays on unswitched +5V)
+C9 out5 n_c9 1000u
+Rc9 n_c9 0 0.05
 
-* ESP32 decoupling C13 (10 uF) + C14 (100 nF) on +5V
-C13 out5 n_c13 10u
-Rc13 n_c13 0 0.01
-C14 out5 n_c14 100n
-Rc14 n_c14 0 0.01
+* ---- Status LEDs (anode to rail, cathode to resistor to GND; 0V sources measure current) ----
+* D2 "12V" on VIN, 4.7 k
+Vd2 vin n_d2a 0
+D2 n_d2a n_d2k LED_GREEN
+R6 n_d2k 0 4.7k
+* D3 "5V" on +5V, 1.5 k
+Vd3 out5 n_d3a 0
+D3 n_d3a n_d3k LED_GREEN
+R7 n_d3k 0 1.5k
 
-* 5 V load: 1.8 A nominal -> 3.6 A peak pulse (20..25 ms)
+* ---- SW1: servo branch (5V_SERVO, 50 mOhm) ----
+Xsw1 out_servo out5 nc_sw1 SW_SPDT_KICAD
+* D5 "SERVO" on 5V_SERVO, 1.5 k (one LED for both servos)
+Vd5 out_servo n_d5a 0
+D5 n_d5a n_d5k LED_GREEN
+R9 n_d5k 0 1.5k
+* 2 servos: 1.0 A nominal -> 3.0 A peak pulse (20..25 ms)
 Vctl5 ctl5 0 PWL(0 0 19.99m 0 20.00m 1 25.00m 1 25.01m 0)
-Bload5 out5 0 I = V(out5)/(2.78 - 1.39*V(ctl5))
+Bload5 out_servo 0 I = V(out_servo)/(5.0 - 3.33*V(ctl5))
 
-* U3 AMS1117-3.3 average model (VIN GND VOUT)
-Xu3 out5 0 out3 AMS1117_33_AVG
+* ---- SW2: ESP32 branch (5V_ESP) ----
+Xsw2 out_esp out5 nc_sw2 SW_SPDT_KICAD
+* ESP32 decoupling C12 (10 uF) + C13 (100 nF)
+C12 out_esp n_c12 10u
+Rc12 n_c12 0 0.01
+C13 out_esp n_c13 100n
+Rc13 n_c13 0 0.01
+* D6 "ESP32" on 5V_ESP, 1.5 k
+Vd6 out_esp n_d6a 0
+D6 n_d6a n_d6k LED_GREEN
+R10 n_d6k 0 1.5k
+* 0.4 A steady load (12.5 ohm)
+Bload_esp out_esp 0 I = V(out_esp)/12.5
 
-* LDO input cap C11 10 uF, output cap C12 22 uF
-C11 out5 n_c11 10u
-Rc11 n_c11 0 0.01
-C12 out3 n_c12 22u
-Rc12 n_c12 0 0.005
-
-* 3.3 V load: 0.1 A nominal -> 0.5 A peak pulse (18..25 ms)
-Vctl3 ctl3 0 PWL(0 0 17.99m 0 18.00m 1 25.00m 1 25.01m 0)
-Bload3 out3 0 I = V(out3)/(33 - 26.4*V(ctl3))
+* ---- SW3: WS2812 strip branch (5V_LED) ----
+Xsw3 out_led out5 nc_sw3 SW_SPDT_KICAD
+* D4 "WS" on 5V_LED, 1.5 k
+Vd4 out_led n_d4a 0
+D4 n_d4a n_d4k LED_GREEN
+R8 n_d4k 0 1.5k
+* 0.5 A steady load (10 ohm)
+Bload_led out_led 0 I = V(out_led)/10
 
 * Transient: 35 ms, 5 us step, UIC (start from zero)
 .tran 5u 35m 0 10u uic
@@ -84,25 +111,30 @@ Bload3 out3 0 I = V(out3)/(33 - 26.4*V(ctl3))
 .meas tran v5_nom_max MAX V(out5) FROM=15m TO=17.5m
 .meas tran v5_peak_trough MIN V(out5) FROM=20m TO=25m
 .meas tran v5_peak_avg AVG V(out5) FROM=22m TO=24.5m
-.meas tran v3_nom AVG V(out3) FROM=15m TO=17.5m
-.meas tran v3_nom_min MIN V(out3) FROM=15m TO=17.5m
-.meas tran v3_nom_max MAX V(out3) FROM=15m TO=17.5m
-.meas tran v3_peak_trough MIN V(out3) FROM=18m TO=23m
-.meas tran v3_peak_avg AVG V(out3) FROM=20m TO=22.5m
+.meas tran v_servo_nom AVG V(out_servo) FROM=15m TO=17.5m
+.meas tran v_servo_peak_trough MIN V(out_servo) FROM=20m TO=25m
+.meas tran v_servo_peak_avg AVG V(out_servo) FROM=22m TO=24.5m
+.meas tran v_esp_nom AVG V(out_esp) FROM=15m TO=17.5m
+.meas tran v_esp_min MIN V(out_esp) FROM=20m TO=25m
+.meas tran v_led_nom AVG V(out_led) FROM=15m TO=17.5m
+.meas tran v_led_min MIN V(out_led) FROM=20m TO=25m
 .meas tran i12_nom AVG I(Vin1) FROM=15m TO=17.5m
 .meas tran i12_peak AVG I(Vin1) FROM=22m TO=24.5m
 .meas tran i5_nom AVG I(Vsen5) FROM=15m TO=17.5m
 .meas tran i5_peak AVG I(Vsen5) FROM=22m TO=24.5m
+.meas tran i_led12 AVG I(Vd2) FROM=22m TO=24.5m
+.meas tran i_led5 AVG I(Vd3) FROM=22m TO=24.5m
+.meas tran i_led_ws AVG I(Vd4) FROM=22m TO=24.5m
+.meas tran i_led_srv AVG I(Vd5) FROM=22m TO=24.5m
+.meas tran i_led_esp AVG I(Vd6) FROM=22m TO=24.5m
 .meas tran t5_start WHEN V(out5)=4.9 RISE=1
-.meas tran t3_start WHEN V(out3)=3.2 RISE=1
 .meas tran v5_max_start MAX V(out5) FROM=0 TO=15m
-.meas tran v3_max_start MAX V(out3) FROM=0 TO=15m
 
 .control
 set wr_singlescale
 set wr_vecnames
 run
-wrdata psu_sim_data.txt V(out5) V(out3) I(Vin1) I(Vsen5)
+wrdata psu_sim_data.txt V(out5) V(out_servo) V(out_esp) V(out_led) I(Vin1) I(Vsen5) I(Vd2) I(Vd3) I(Vd4) I(Vd5) I(Vd6)
 quit
 .endc
 .end

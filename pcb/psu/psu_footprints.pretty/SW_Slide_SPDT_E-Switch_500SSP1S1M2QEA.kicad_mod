@@ -1,0 +1,226 @@
+(footprint "SW_Slide_SPDT_E-Switch_500SSP1S1M2QEA"
+	(version 20260206)
+	(generator "psu")
+	(layer "F.Cu")
+	(descr "E-Switch 500 series SPDT slide switch, PC mount (500SSP1S1M2QEA), 5 A 120 V AC / 28 V DC; 3 THT pads 4.7 mm pitch, 1.85 mm holes, body 12.7 x 6.6 mm")
+	(tags "slide switch SPDT E-Switch 500SSP1S1M2QEA")
+	(property "Reference" "REF**"
+		(at 0 -5.715 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "SW_Slide_SPDT"
+		(at 0 5.715 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" "~"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(fp_line
+		(start -6.35 -3.3)
+		(end 6.35 -3.3)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "c3a1f001-0001-4a01-9001-000000000001")
+	)
+	(fp_line
+		(start 6.35 -3.3)
+		(end 6.35 3.3)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "c3a1f001-0001-4a01-9001-000000000002")
+	)
+	(fp_line
+		(start 6.35 3.3)
+		(end -6.35 3.3)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "c3a1f001-0001-4a01-9001-000000000003")
+	)
+	(fp_line
+		(start -6.35 3.3)
+		(end -6.35 -3.3)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "c3a1f001-0001-4a01-9001-000000000004")
+	)
+	(fp_line
+		(start -6.35 -1.0)
+		(end -6.35 1.0)
+		(stroke
+			(width 0.3)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "c3a1f001-0001-4a01-9001-000000000005")
+	)
+	(fp_line
+		(start -6.35 -3.3)
+		(end 6.35 -3.3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "c3a1f001-0001-4a01-9001-000000000006")
+	)
+	(fp_line
+		(start 6.35 -3.3)
+		(end 6.35 3.3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "c3a1f001-0001-4a01-9001-000000000007")
+	)
+	(fp_line
+		(start 6.35 3.3)
+		(end -6.35 3.3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "c3a1f001-0001-4a01-9001-000000000008")
+	)
+	(fp_line
+		(start -6.35 3.3)
+		(end -6.35 -3.3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "c3a1f001-0001-4a01-9001-000000000009")
+	)
+	(fp_text user "1"
+		(at -4.7 -2.2 0)
+		(layer "F.Fab")
+		(uuid "c3a1f001-0001-4a01-9001-00000000000a")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(fp_line
+		(start -6.75 -3.7)
+		(end 6.75 -3.7)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "c3a1f001-0001-4a01-9001-00000000000b")
+	)
+	(fp_line
+		(start 6.75 -3.7)
+		(end 6.75 3.7)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "c3a1f001-0001-4a01-9001-00000000000c")
+	)
+	(fp_line
+		(start 6.75 3.7)
+		(end -6.75 3.7)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "c3a1f001-0001-4a01-9001-00000000000d")
+	)
+	(fp_line
+		(start -6.75 3.7)
+		(end -6.75 -3.7)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "c3a1f001-0001-4a01-9001-00000000000e")
+	)
+	(pad "1" thru_hole circle
+		(at -4.7 0)
+		(size 2.8 2.8)
+		(drill 1.9)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "c3a1f001-0001-4a01-9001-000000000015")
+	)
+	(pad "2" thru_hole circle
+		(at 0 0)
+		(size 2.8 2.8)
+		(drill 1.9)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "c3a1f001-0001-4a01-9001-000000000016")
+	)
+	(pad "3" thru_hole circle
+		(at 4.7 0)
+		(size 2.8 2.8)
+		(drill 1.9)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "c3a1f001-0001-4a01-9001-000000000017")
+	)
+		(model "${KIPRJMOD}/3dmodels/SW_Slide_SPDT_E-Switch_500SSP1S1M2QEA.step"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+)

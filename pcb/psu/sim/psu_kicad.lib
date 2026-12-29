@@ -25,14 +25,7 @@ Rep EP GND 1G
 Rcomp COMP GND 1G
 .ends AP64501_KICAD
 *
-* ---------- U3: AMS1117-3.3 LDO (averaged) ----------
-* Model pins: VIN GND VOUT. Symbol mapping: 1=GND 2=VOUT 3=VIN.
-.subckt AMS1117_33_KICAD VIN GND VOUT
-Bout int GND V = min(3.3, max(0, V(VIN)-1.0))
-Rout int out_s 0.03
-Vsense out_s VOUT DC 0
-Bdraw VIN GND I = I(Vsense) + 5m
-.ends AMS1117_33_KICAD
+* ---------- (U3 AMS1117-3.3 LDO: removed in rev 2) ----------
 *
 * ---------- F1: 4 A fuse (series resistance only) ----------
 .subckt FUSE_4A A B
@@ -50,3 +43,18 @@ Rgd G D 10Meg
 * ---------- D1: BZT52C12 12 V zener ----------
 * Symbol pins: 1=K (cathode) 2=A (anode)
 .model BZT52C12 D (IS=1e-9 N=1 RS=0.5 BV=12 IBV=5m CJO=50p)
+*
+* ---------- D2..D6: green 0805 status LED (Kingbright KP-2012SGC) ----------
+* Diode model used with Sim.Device=D. Forward voltage about 2.05 V at 2 mA.
+* Symbol pins: 1=K (cathode) 2=A (anode)
+.model LED_GREEN D (IS=1e-20 N=2.0 RS=10 CJO=20p BV=5 IBV=10u)
+*
+* ---------- SW1..SW4: SPDT toggle switch (E-Switch 100SP1T2B4M7QE) ----------
+* SW4 = main switch (VIN -> VIN_SW); SW1..SW3 = 5 V load switches.
+* Subckt nodes match the symbol pins: 1=A (switched out) 2=B (common in)
+* 3=C (open, no connect). The model is in the ON position: A-B closed (50 mOhm),
+* C open (1 GOhm). Toggle the position by editing Rab/Rcb if you want OFF.
+.subckt SW_SPDT_KICAD A B C
+Rab A B 0.05
+Rcb C B 1G
+.ends SW_SPDT_KICAD

@@ -1,4 +1,5 @@
-* Behavioral simulation models for the 12V -> 5V -> 3.3V PSU board.
+* Behavioral simulation models for the rev 3 PSU board: 12 V -> 5 V buck,
+* main switch (SW4), 3 load switches (SW1..SW3), 5 status LEDs.
 * These are averaged / simplified models. They are NOT vendor switching models.
 *
 * AP64501_AVG:
@@ -13,7 +14,6 @@
 .subckt AP64501_AVG VIN EN FB SS COMP GND SW OUT
 * Soft-start reference: external C4 on SS is charged by 5 uA
 Iss GND SS 5u
-* Reference clamps at 0.8 V
 * Enable / UVLO factor (EN pin and VIN)
 Ben enok GND V = min(max((V(EN)-0.8)/0.2,0),1) * min(max((V(VIN)-3.5)/0.3,0),1)
 * Reference clamps at 0.8 V; held at 0 V until enabled (prevents COMP wind-up)
@@ -32,15 +32,14 @@ Bin VIN GND I = V(ilnode)*V(OUT)*1.10/max(V(VIN),0.1) + 40u*V(enok)
 Rcomp COMP GND 1G
 .ends AP64501_AVG
 *
-* AMS1117-3.3_AVG:
-*   - 3.3 V output when VIN is high enough; ~1.0 V dropout
-*   - 30 mOhm output resistance; 5 mA quiescent current drawn from VIN
-*   - Input current reflects output current (power balance)
-*   - Current limit and transient details are not modeled
+* LED_GREEN: green 0805 status LED (Kingbright KP-2012SGC), about 2.05 V at 2 mA.
+.model LED_GREEN D (IS=1e-20 N=2.0 RS=10 CJO=20p BV=5 IBV=10u)
 *
-.subckt AMS1117_33_AVG VIN GND VOUT
-Bout int GND V = min(3.3, max(0, V(VIN)-1.0))
-Rout int out_s 0.03
-Vsense out_s VOUT DC 0
-Bdraw VIN GND I = I(Vsense) + 5m
-.ends AMS1117_33_AVG
+* SW_SPDT_KICAD: SPDT toggle switch (E-Switch 100SP1T2B4M7QE), ON position only.
+* Nodes: A = switched out (pin 1), B = common in (pin 2), C = open (pin 3).
+* Used for SW4 (VIN -> VIN_SW) and SW1..SW3 (5 V branches).
+* Contact resistance 50 mOhm, open throw 1 GOhm.
+.subckt SW_SPDT_KICAD A B C
+Rab A B 0.05
+Rcb C B 1G
+.ends SW_SPDT_KICAD

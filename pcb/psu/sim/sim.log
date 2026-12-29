@@ -2,7 +2,7 @@
 Note: No compatibility mode selected!
 
 
-Circuit: * psu board simulation: 12 v in -> ap64501 5 v buck -> ams1117 3.3 v ldo
+Circuit: * psu board simulation (rev 3): 12 v in -> sw4 main switch -> ap64501 5 v buck
 
 Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
 
@@ -10,27 +10,32 @@ Using SPARSE 1.3 as Direct Linear Solver
 Operating point simulation skipped by 'uic',
   now using transient initial conditions.
 
-No. of Data Rows : 3669
+No. of Data Rows : 3645
 
   Measurements for Transient Analysis
 
-v5_nom              =  4.98400e+00 from=  1.50000e-02 to=  1.75039e-02
-v5_nom_min          =  4.98400e+00 at=  1.74939e-02
-v5_nom_max          =  4.98400e+00 at=  1.74939e-02
-v5_peak_trough      =  4.96068e+00 at=  2.00014e-02
-v5_peak_avg         =  4.98400e+00 from=  2.20000e-02 to=  2.45020e-02
-v3_nom              =  3.29700e+00 from=  1.50000e-02 to=  1.75039e-02
-v3_nom_min          =  3.29700e+00 at=  1.74939e-02
-v3_nom_max          =  3.29700e+00 at=  1.74939e-02
-v3_peak_trough      =  3.28494e+00 at=  1.80042e-02
-v3_peak_avg         =  3.28507e+00 from=  2.00000e-02 to=  2.25020e-02
-i12_nom             =  -8.69283e-01 from=  1.50000e-02 to=  1.75039e-02
-i12_peak            =  -1.87819e+00 from=  2.20000e-02 to=  2.45020e-02
-i5_nom              =  1.89779e+00 from=  1.50000e-02 to=  1.75039e-02
-i5_peak             =  4.08843e+00 from=  2.20000e-02 to=  2.45020e-02
-t5_start            =   1.57327e-03
-t3_start            =   1.35017e-03
-v5_max_start        =  5.00142e+00 at=  1.65387e-03
-v3_max_start        =  3.29755e+00 at=  1.39362e-03
+v5_nom              =  4.98400e+00 from=  1.50000e-02 to=  1.75058e-02
+v5_nom_min          =  4.98400e+00 at=  1.74958e-02
+v5_nom_max          =  4.98400e+00 at=  1.74958e-02
+v5_peak_trough      =  4.95814e+00 at=  2.00015e-02
+v5_peak_avg         =  4.98400e+00 from=  2.20000e-02 to=  2.45013e-02
+v_servo_nom         =  4.93456e+00 from=  1.50000e-02 to=  1.75058e-02
+v_servo_peak_trough =  4.81392e+00 at=  2.00015e-02
+v_servo_peak_avg    =  4.83903e+00 from=  2.20000e-02 to=  2.45013e-02
+v_esp_nom           =  4.96405e+00 from=  1.50000e-02 to=  1.75058e-02
+v_esp_min           =  4.93880e+00 at=  2.00025e-02
+v_led_nom           =  4.95911e+00 from=  1.50000e-02 to=  1.75058e-02
+v_led_min           =  4.93338e+00 at=  2.00015e-02
+i12_nom             =  -8.69916e-01 from=  1.50000e-02 to=  1.75058e-02
+i12_peak            =  -1.75936e+00 from=  2.20000e-02 to=  2.45013e-02
+i5_nom              =  1.88771e+00 from=  1.50000e-02 to=  1.75058e-02
+i5_peak             =  3.79836e+00 from=  2.20000e-02 to=  2.45013e-02
+i_led12             =  2.09665e-03 from=  2.20000e-02 to=  2.45013e-02
+i_led5              =  1.93701e-03 from=  2.20000e-02 to=  2.45013e-02
+i_led_ws            =  1.92082e-03 from=  2.20000e-02 to=  2.45013e-02
+i_led_srv           =  1.84271e-03 from=  2.20000e-02 to=  2.45013e-02
+i_led_esp           =  1.92403e-03 from=  2.20000e-02 to=  2.45013e-02
+t5_start            =   1.57329e-03
+v5_max_start        =  5.00119e+00 at=  1.65582e-03
 
 ngspice-47 done
