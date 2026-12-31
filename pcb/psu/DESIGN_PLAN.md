@@ -9,11 +9,13 @@ UART header links the ESP32 to a Raspberry Pi. Five status LEDs show the
 state of the rails. A 2×6 debug header exposes rails and signals. No 3.3 V
 LDO (only 5 V is used).
 
-> **Rev 5 switch change (current schematic + PCB):** the four 5 A slide switches are replaced by small `EG1218A` SPDT slide switches (0.2 A 30 V DC) that control P-MOSFET high-side switches. `SW4` drives `Q2` (`IPD50P04P4L11ATMA2`, TO-252) for `VIN` → `VIN_SW`; `SW1`, `SW2`, `SW3` drive `Q3` (TO-252, `+5V` → `5V_SERVO`), `Q4` and `Q5` (`MMFTP3334K`, SOT-23, `+5V` → `5V_ESP` / `5V_LED`). Each gate has a 100 kΩ pull-up (`R11`–`R14`, 0603) to its source; switch pin 2 = GND, pin 1 = gate, pin 3 = NC. Status LEDs D2–D6 stay directly on their rails. DRC: 0 errors, 0 unconnected (only the two pre-existing library-mismatch notices). `psu_bom.csv` and `psu_bom_mouser.csv` are updated; the §4 table below still describes the earlier rev 4 switches and is superseded by this note for SW1–SW4, Q2–Q5 and R11–R14.
+> **Rev 5 switch change (current schematic + PCB):** the four 5 A slide switches are replaced by small `EG1218` SPDT slide switches (0.2 A 30 V DC) that control P-MOSFET high-side switches. `SW4` drives `Q2` (`IPD50P04P4L11ATMA2`, TO-252) for `VIN` → `VIN_SW`; `SW1`, `SW2`, `SW3` drive `Q3` (TO-252, `+5V` → `5V_SERVO`), `Q4` and `Q5` (`MMFTP3334K`, SOT-23, `+5V` → `5V_ESP` / `5V_LED`). Each gate has a 100 kΩ pull-up (`R11`–`R14`, 0603) to its source; switch pin 2 = GND, pin 1 = gate, pin 3 = NC. Status LEDs D2–D6 stay directly on their rails. DRC: 0 errors, 0 unconnected (only the two pre-existing library-mismatch notices). `psu_bom.csv` and `psu_bom_mouser.csv` are updated; the §4 table below now lists the rev 5 switch parts too. **Why this design:** see `DESIGN_NOTES_SWITCHES.md` (small switch only switches the MOSFET gate; Q1–Q3 are the large TO-252 part for 12 V / servo current; Q4/Q5 are the small SOT-23 part for ESP32 / LED strip). The switch is E-Switch `EG1218` (Mouser no. `612-EG1218`). The earlier `EG1218A` was dropped because the Mouser BOM tool did not match it by Mouser number or by MPN; `EG1218` has the same footprint and rating, only a shorter actuator.
+>
+> **Buck change (30 Dec 2026):** `U2` is now `AP64500SP-13` (same SO-8EP, 5 A; the part in the Mouser order). Pin 4 is `RT/CLK`, not `SS`: `C4` is now a 200 kΩ 1 % 0603 resistor (`RC0603FR-10200KL`, designator `C4` kept) from pin 4 to GND → **500 kHz**. Soft start is internal (4 ms). R4 15.8 kΩ + C5 2.7 nF are the AP64500 5 V compensation values; R2/R3 52.3 kΩ/10 kΩ give the same 4.98 V. `Q4`/`Q5` = Diotec Semiconductor `MMFTP3334K` (Mouser no. `637-MMFTP3334K`; pinout 1 = G, 2 = S, 3 = D, as on the board).
 
 Status (rev 3 schematic, rev 4 PCB): **schematic, PCB layout, Gerbers and simulation are current.**
 `psu.pdf` is the rendered schematic (rev 3). ERC: 0 errors (one
-library-mismatch warning on the local AP64501 symbol, see §7).
+ERC is clean (0 violations; the old U2 library-mismatch warning is gone).
 `psu.kicad_pcb` (96 × 64 mm, 2 layers, 4 × M3 mounting holes, DRC: 0 errors,
 0 unconnected), `gerbers/` (9 files), `psu_jlcpcb_gerbers.zip` and
 `psu_pcb_preview.png` are rev 4 (rev 3 schematic + new layout with all pin
@@ -30,7 +32,7 @@ footprint (§7).
 |---|---|
 | Input | 12 V DC, 5 A wall adapter, 5.5 × 2.1 mm barrel jack, centre positive (`J1`) |
 | Input protection | 4 A time-lag fuse (`F1`) + P-channel MOSFET reverse-polarity protection (`Q1`) with 12 V gate zener (`D1`) |
-| 5 V rail | **AP64501 synchronous 5 A buck** (`U2`), 12 V → 5 V, 570 kHz, external loop compensation |
+| 5 V rail | **AP64500 synchronous 5 A buck** (`U2`), 12 V → 5 V, 500 kHz (RT = 200 kΩ at C4), external loop compensation |
 | 5 V load budget | 2 servos + WS2812 strip (0.5 A) + ESP32 DevKit → ≈ 4.1 A absolute peak (both servos stalled), 1.9 A typical. The 5 A buck covers this. |
 | 12 V input current | ≈ 1.9 A max at 5 V / 4.1 A (90 % eff.). The 4 A fuse and the main switch `SW4` are rated for this current. |
 | 3.3 V rail | **Removed in rev 2.** `U3` (AMS1117-3.3), `C10`, `C11` and net `+3V3` were deleted. Only 5 V is used; the ESP32 DevKit makes its own 3.3 V. |
@@ -66,7 +68,7 @@ footprint (§7).
                                                               |
                                                             VIN_SW
                                                               |
-                   U2 AP64501 buck 12V->5V (5A), L1 3.3uH,
+                   U2 AP64500 buck 12V->5V (5A, RT=200k, 500kHz), L1 3.3uH,
                    C6..C8 3x22uF, C9 1000uF (bulk, on +5V)
                                  |
                                 +5V
@@ -95,7 +97,7 @@ D4 WS -> 5V_LED   D5 SERVO -> 5V_SERVO   D6 ESP32 -> 5V_ESP
 
 Schematic text blocks (1–9):
 1. 12V input + protection + main switch (`SW4`)
-2. 5V buck (AP64501)
+2. 5V buck (AP64500)
 3. Switches (`SW4` main, `SW1` servos, `SW2` ESP32, `SW3` LED strip)
 4. ESP32 DevKit (`U1`, powered from `5V_ESP` at pin 19)
 5. Servo outputs (ESP32 PWM on `IO26` / `IO27`, power via `SW1`)
@@ -125,9 +127,9 @@ Schematic text blocks (1–9):
 | `GND` | J1.2, J1.3 | GND | Sleeve + switch tied to ground |
 | `GND` | C1.2, C2.2 | GND | Buck input cap return |
 
-### 3.2 5 V buck converter (U2 = AP64501SP-13, SO-8EP)
+### 3.2 5 V buck converter (U2 = AP64500SP-13, SO-8EP)
 
-U2 pinout: 1 BST, 2 VIN, 3 EN, 4 SS, 5 FB, 6 COMP, 7 GND, 8 SW,
+U2 pinout: 1 BST, 2 VIN, 3 EN, 4 RT/CLK, 5 FB, 6 COMP, 7 GND, 8 SW,
 9 exposed pad (EP).
 
 | Net | Pin A | Pin B | Notes |
@@ -136,7 +138,7 @@ U2 pinout: 1 BST, 2 VIN, 3 EN, 4 SS, 5 FB, 6 COMP, 7 GND, 8 SW,
 | `SW` | U2.8 (SW) | C3.2 (100 nF) | Other end of bootstrap cap |
 | `SW` | U2.8 | L1.1 | Switching node → inductor |
 | `+5V` | L1.2 | C6.1, C7.1, C8.1 | Output caps |
-| `SS` | U2.4 (SS) | C4.1 (10 nF) | Soft-start cap; C4.2 = GND |
+| `RT` | U2.4 (RT/CLK) | C4.1 (200 kΩ) | RT resistor sets 500 kHz; C4.2 = GND |
 | `FB` | U2.5 (FB) | R2.2 (52.3 kΩ) | Feedback node |
 | `FB` | U2.5 (FB) | R3.1 (10 kΩ) | Feedback node |
 | `+5V` | R2.1 | — | 52.3 k top resistor to FB |
@@ -149,10 +151,16 @@ U2 pinout: 1 BST, 2 VIN, 3 EN, 4 SS, 5 FB, 6 COMP, 7 GND, 8 SW,
 **Output voltage check:** Vfb = 0.8 V, Vout = 0.8 × (1 + 52.3/10) =
 **4.98 V**.
 
-**Inductor ripple:** ΔI_L = 5 × (12−5) / (12 × 3.3 µH × 570 kHz) =
-**1.55 A peak-to-peak**. With 4 A load, I_peak ≈ 4.8 A (< 5 A limit).
+**Inductor ripple:** ΔI_L = 5 × (12−5) / (12 × 3.3 µH × 500 kHz) =
+**1.77 A peak-to-peak**. With 4 A load, I_peak ≈ 4.9 A (< 5 A limit).
 
 ### 3.3 Main switch and 5 V distribution (SW4, SW1–SW3)
+
+> **Rev 5 update:** the text and table in this §3.3 describe the rev 4
+> switch-only wiring. On the current board `SW4` pulls `Q2` (`/MAIN_GATE`) to
+> GND, and `SW1`–`SW3` pull `Q3`–`Q5` (`/SERVO_GATE`, `/ESP_GATE`, `/LED_GATE`)
+> to GND; the MOSFETs sit between the rails shown below. See the Rev 5 note at
+> the top and `DESIGN_NOTES_SWITCHES.md`.
 
 `U3` (AMS1117-3.3), `C10`, `C11` and net `+3V3` were removed in rev 2. Only
 5 V is used.
@@ -312,8 +320,9 @@ assigned in `psu.kicad_sch`.
 | Designator | Value | Footprint (KiCad) | Qty | MPN | EU supplier |
 |---|---|---|---|---|---|
 | U1 | ESP32-DevKitC 38-pin | `psu_footprints:ESP32-DevKitC_38Pin` (custom, see below) | 1 | existing user module | — |
-| U2 | AP64501SP-13 | `Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm_ThermalVias` | 1 | Diodes AP64501SP-13 | Mouser EU, DigiKey, TME |
-| Q1 | IPD50P04P4L11ATMA2 | `Package_TO_SOT_SMD:TO-252-3_TabPin2` | 1 | Infineon IPD50P04P4L11ATMA2 | Mouser EU, DigiKey, RS |
+| U2 | AP64500SP-13 | `Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm_ThermalVias` | 1 | Diodes Incorporated AP64500SP-13 | Mouser EU, DigiKey |
+| Q1, Q2, Q3 | IPD50P04P4L11ATMA2 | `Package_TO_SOT_SMD:TO-252-3_TabPin2` | 3 | Infineon IPD50P04P4L11ATMA2 | Mouser EU, DigiKey, RS |
+| Q4, Q5 | MMFTP3334K | `Package_TO_SOT_SMD:SOT-23` | 2 | Diotec Semiconductor MMFTP3334K (Mouser no. 637-MMFTP3334K; pinout 1 = G, 2 = S, 3 = D) | Mouser EU, DigiKey |
 | D1 | BZT52C12 (12 V zener) | `Diode_SMD:D_SOD-123` | 1 | Diodes BZT52C12-7-F | Mouser EU, DigiKey |
 | L1 | SRP1038A-3R3M (3.3 µH) | `Inductor_SMD:L_Bourns_SRP1038C_10.0x10.0mm` | 1 | Bourns SRP1038A-3R3M | Mouser EU, DigiKey |
 | F1 | 4 A time-lag SMD fuse 1206 (32 V DC) | `Fuse:Fuse_1206_3216Metric` | 1 | Polytronics SMFS1206P400 | Reichelt |
@@ -322,7 +331,8 @@ assigned in `psu.kicad_sch`.
 | J3, J4 | servo GND/+5V/SIG | `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | 2 | generic 1×3 header | Reichelt, Mouser EU |
 | J5 | UART GND/TX/RX | `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | 1 | generic 1×3 header | Reichelt, Mouser EU |
 | J6 | Debug header GND/+5V/VIN/… | `Connector_PinHeader_2.54mm:PinHeader_2x06_P2.54mm_Vertical` | 1 | generic 2×6 header | Reichelt, Mouser EU |
-| SW1, SW2, SW3, SW4 | servo / ESP32 / LED load switch, main 12 V switch | `psu_footprints:SW_Slide_SPDT_E-Switch_500SSP1S1M2QEA` (custom, see below) | 4 | E-Switch 500SSP1S1M2QEA (SPDT slide, 5 A @ 28 V DC) | Mouser EU, DigiKey EU |
+| SW1, SW2, SW3, SW4 | gate switch for Q3 / Q4 / Q5 / Q2 | `psu_footprints:SW_Slide_SPDT_E-Switch_EG1218` (custom) | 4 | E-Switch EG1218 (SPDT slide, 0.2 A 30 V DC; Mouser no. 612-EG1218) | Mouser EU |
+| R11–R14 | 100 kΩ 1 % | `Resistor_SMD:R_0603_1608Metric` | 4 | Yageo RC0603FR-07100KL | Mouser EU |
 | R1 | 10 kΩ | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-0710KL | Reichelt, Mouser EU |
 | R2 | 52.3 kΩ 1 % | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-0752K3L | Mouser EU, DigiKey |
 | R3 | 10 kΩ 1 % | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-0710KL | Mouser EU, DigiKey |
@@ -333,7 +343,7 @@ assigned in `psu.kicad_sch`.
 | D2–D6 | Green LED 0805 (status LEDs, §3.9) | `LED_SMD:LED_0805_2012Metric` | 5 | Kingbright KP-2012SGC (alt. Würth 150080GS75000, Lite-On LTST-C170KGKT, JLCPCB basic KT-0805G) | Reichelt, Mouser EU, JLCPCB |
 | C1, C2 | 10 µF 50 V X7R | `Capacitor_SMD:C_1206_3216Metric` | 2 | Samsung CL31B106KBHNNNE | Mouser EU, DigiKey |
 | C3, C13 | 100 nF 50 V X7R | `Capacitor_SMD:C_0603_1608Metric` | 2 | Kemet C0603C104K5RACTU | Reichelt, Mouser EU |
-| C4 | 10 nF 25 V X7R | `Capacitor_SMD:C_0603_1608Metric` | 1 | Würth 885012206065 | Mouser EU, DigiKey |
+| C4 | 200 kΩ 1 % 0603 (RT resistor) | `Resistor_SMD:R_0603_1608Metric` | 1 | Yageo RC0603FR-10200KL | Mouser EU, DigiKey |
 | C5 | 2.7 nF 50 V C0G | `Capacitor_SMD:C_0603_1608Metric` | 1 | Murata GRM1885C1H272JA01D | Mouser EU, DigiKey |
 | C6, C7, C8 | 22 µF 25 V X7R | `Capacitor_SMD:C_1210_3225Metric` | 3 | Samsung CL32B226KAJNNNE | Mouser EU, DigiKey |
 | C9 | 1000 µF 16 V | `Capacitor_THT:CP_Radial_D10.0mm_P5.00mm` | 1 | Panasonic EEU-FR1C102 | Mouser EU, Reichelt |
@@ -377,7 +387,7 @@ Notes:
   as the closest standard footprint. Verify the pad spacing against the
   PJ-002AH data sheet before ordering the PCB, or draw a PJ-002AH
   footprint from its data sheet.
-- `psu_custom.kicad_sym` contains the AP64501 symbol; `psu_custom` and
+- `psu_custom.kicad_sym` contains the AP64500 symbol (used) and the AP64501 symbol; `psu_custom` and
   `psu_footprints` are registered in the project `sym-lib-table` and
   `fp-lib-table`.
 
@@ -402,11 +412,15 @@ model:
   clone variant (the classic DevKitC V4 has micro-USB), so the USB socket
   differs from the official board. It is aligned to the `U1` pads with
   offset (−14, −23.3, 0) mm.
-  `SW_Slide_SPDT_E-Switch_500SSP1S1M2QEA.step` is a simple project drawing
-  of the slide switch: grey steel body 12.7 × 6.6 × 7.85 mm, red base,
-  black slide knob 5.08 × 3.86 mm (top at 12.93 mm above the board) and
-  three pins at 4.7 mm pitch, 5.1 mm long. Check the real part height
-  before you design the case.
+  `SW_Slide_SPDT_E-Switch_EG1218.step` is a simple project drawing of the
+  rev 5 slide switch (from the E-Switch EG1218 drawing P040040): black
+  plastic body 11.6 × 4.0 × 5.4 mm (bottom lip 4.2 mm wide), black slide
+  knob 2.0 × 2.0 × 2.0 mm (top at 7.4 mm above the board, 2.5 mm travel,
+  drawn at the pin-1 end) and three pins 0.6 × 0.5 mm at 2.5 mm pitch,
+  4.7 mm long. Check the real part height before you design the case.
+  `SW_Slide_SPDT_E-Switch_500SSP1S1M2QEA.step` is the old rev 4 switch
+  model (grey steel body 12.7 × 6.6 × 7.85 mm, red base, black slide knob
+  5.08 × 3.86 mm, three pins at 4.7 mm pitch); it is no longer used.
 - `L1` → `L_Bourns_SRP1050WA.step` (11 × 10 × 5.1 mm instead of 10 × 10 × 3.8 mm).
 - `F1` → no 3D model (SMD 1206 fuse; body 3.2 × 1.6 × 1.1 mm on the
   stock footprint).
@@ -492,7 +506,7 @@ Net classes in `psu.kicad_pro`: Default 0.3 mm (clearance 0.2 mm, via
 | `5V_SERVO` (SW1 → J3/J4, D5) | 2–3 A peak | 1.5 mm | Power5 |
 | `5V_ESP` (SW2 → C12/C13 → U1.19) | ≤ 0.5 A | 0.8 mm | PowerAux |
 | `5V_LED` (SW3 → J2.1, D4) | ≤ 0.6 A | 0.8 mm | PowerAux |
-| Buck control (`BST`, `FB`, `COMP`, `SS`, `COMP_RC`) | mA | 0.3 mm | Default |
+| Buck control (`BST`, `FB`, `COMP`, `RT`, `COMP_RC`) | mA | 0.3 mm | Default |
 | WS2812 DI, servo signals, UART | mA | 0.3 mm | Default |
 | Status LED branches (rail → Dx → Rx → GND) | ≈ 2 mA | 0.3 mm | Default |
 | `GND` | full current | F.Cu + B.Cu pour (0.3 mm clearance) | — |
@@ -587,6 +601,9 @@ Net classes in `psu.kicad_pro`: Default 0.3 mm (clearance 0.2 mm, via
    refilled pours): DRC 0 errors, 0 unconnected, 0 schematic parity
    differences (only the 2 known `lib_footprint_mismatch` notices); Gerbers,
    zip, schematic PDF and preview regenerated.
+   Rev 5: `SW1`–`SW4` use the new `EG1218` switch footprint with the
+   project model `3dmodels/SW_Slide_SPDT_E-Switch_EG1218.step`; the
+   `500SSP1S1M2QEA` model is no longer referenced.
 
 ---
 
@@ -692,10 +709,10 @@ Net classes in `psu.kicad_pro`: Default 0.3 mm (clearance 0.2 mm, via
   spacing, 1.53 mm pads, 1.02 mm drill), identical to the old ESP32 board
   footprint. Check pad 1 orientation against your DevKit (pin 1 = square
   pad, top-left, antenna side up).
-- ERC shows one harmless warning: the AP64501 schematic symbol differs
-  from the copy in `psu_custom.kicad_sym` (field/value difference). No
-  electrical errors.
-- The AP64501 values follow the Diodes Inc. datasheet/EVM 5 V example.
+- ERC is clean (0 violations). The old mismatch warning on U2 is gone: the
+  schematic symbol and `psu_custom.kicad_sym` now agree.
+- The U2 values follow the Diodes Inc. AP64500 datasheet 5 V application
+  (RT = 200 kΩ → 500 kHz, COMP 15.8 kΩ + 2.7 nF, internal 4 ms soft start).
 
 ---
 
@@ -751,7 +768,7 @@ the schematic. Models are in `pcb/psu/sim/psu_kicad.lib` and are assigned via
 
 | Symbol | Model | Notes |
 |---|---|---|
-| U2 | `AP64501_KICAD` (averaged buck, feedback R2/R3 = 4.984 V) | subckt |
+| U2 | `AP64501_KICAD` (averaged buck model, feedback R2/R3 = 4.984 V; the sim deck still uses the AP64501 model and does not model the RT pin) | subckt |
 | F1 | `FUSE_4A` | 20 mΩ series resistance |
 | Q1 | `PMOS_REVPROT` | 15 mΩ on-resistance |
 | SW1–SW4 | `SW_SPDT_KICAD` | SPDT switch, ON position: pin 1–2 closed 50 mΩ, pin 3 open |
@@ -800,8 +817,9 @@ barrel jack must never be plugged into a reversed supply.
 
 | Part | Datasheet / source |
 |---|---|
-| U2 AP64501SP-13 (5 V buck) | [AP64501 datasheet](https://www.diodes.com/assets/Datasheets/AP64501.pdf) · [AP64501SP-EVM user guide (5 V table & BOM)](https://www.diodes.com/assets/Evaluation-Boards/AP64501SP-EVM-User-Guide.pdf) · [product page](https://www.diodes.com/part/view/AP64501) |
-| SW1–SW4 slide switch | E-Switch 500 series (500SSP1S1M2QEA), drawing T511008 rev E: e-switch.com product page, `configured-product-images.s3.amazonaws.com/2D/specs/500SSP1S1M2QEA.pdf`; Mouser EU or DigiKey EU |
+| U2 AP64500SP-13 (5 V buck) | [AP64500 datasheet](https://www.diodes.com/assets/Datasheets/AP64500.pdf) · [AP64501 datasheet (older alt.)](https://www.diodes.com/assets/Datasheets/AP64501.pdf) · [AP64501SP-EVM user guide (5 V table & BOM, COMP values)](https://www.diodes.com/assets/Evaluation-Boards/AP64501SP-EVM-User-Guide.pdf) |
+| SW1–SW4 slide switch | E-Switch EG series (EG1218): [EG datasheet](https://configured-product-images.s3.amazonaws.com/Datasheets/EG.pdf) · [product page](https://www.e-switch.com/product/eg-series-subminiature-slide-switch/) · [EG1218 2D drawing](https://configured-product-images.s3.amazonaws.com/2D/specs/EG1218.pdf); Mouser no. 612-EG1218. Earlier part: EG1218A (same footprint, longer actuator; dropped because the Mouser BOM tool did not match it). Rev 4 part: E-Switch 500 series (500SSP1S1M2QEA), drawing T511008 rev E |
+| Q2, Q3, Q4, Q5 switch P-FETs | Q2/Q3 = Infineon IPD50P04P4L11ATMA2 (same as Q1, see above); Q4/Q5 = Diotec Semiconductor MMFTP3334K, −30 V, −4 A SOT-23, pinout 1 = G, 2 = S, 3 = D ([Diotec datasheet](https://diotec.com/tl_files/diotec/files/pdf/datasheets/mmftp3334k.pdf)); Mouser no. 637-MMFTP3334K |
 | Q1 IPD50P04P4L11ATMA2 (P-FET) | [Infineon datasheet](https://www.infineon.com/assets/row/public/documents/10/49/infineon-ipd50p04p4l-11-datasheet-en.pdf) · [product page](https://www.infineon.com/part/IPD50P04P4L-11) |
 | D1 BZT52C12 (12 V zener) | [BZT52Cxx datasheet (Diodes)](https://www.diodes.com/datasheet/download/BZT52Cxx.pdf) |
 | L1 SRP1038A-3R3M (3.3 µH) | [Bourns SRP1038A datasheet](https://www.bourns.com/docs/Product-Datasheets/SRP1038A.pdf) |
@@ -816,12 +834,12 @@ barrel jack must never be plugged into a reversed supply.
 
 | Ref | Value | Source of the value |
 |---|---|---|
-| U2 | AP64501SP-13 | 3.8–40 V input, 5 A synchronous buck, 570 kHz. Picked to make 5 V from 12 V with ≥ 4 A peak load. |
-| R2, R3 | 52.3 kΩ / 10 kΩ | Feedback divider. Datasheet VFB = 0.8 V → Vout = 0.8 × (1 + 52.3/10) = **4.984 V**. Ratio equals the 5.0 V row (52.3 k / 10 k) in the AP64501 datasheet; the EVM table uses 115 k / 22.1 k for the same 5 V. |
-| L1 | 3.3 µH | Ripple formula from the datasheet: ΔIL = Vout·(1 − Vout/Vin)/(L·fsw) = 5·(1 − 5/12)/(3.3 µH·570 kHz) = **1.55 A p-p** (≈ 31 % of 5 A). AP64501 EVM 5 V row uses 3.6 µH (earlier revision 3.3 µH); 3.3 µH is a standard value close to it. Bourns SRP1038A-3R3M: 11 A Irms, 20 A Isat, 11.8 mΩ max DCR → fits 5 A + ripple. |
+| U2 | AP64500SP-13 | 3.8–40 V input, 5 A synchronous buck, 500 kHz with RT = 200 kΩ on pin 4. Picked to make 5 V from 12 V with ≥ 4 A peak load. |
+| R2, R3 | 52.3 kΩ / 10 kΩ | Feedback divider. Datasheet VFB = 0.8 V → Vout = 0.8 × (1 + 52.3/10) = **4.984 V**. The same 4.96 V ratio appears in the AP64500 Figure 1 (115 k / 22.1 k) and the AP64501 datasheet 5.0 V row (52.3 k / 10 k). |
+| L1 | 3.3 µH | Ripple formula from the datasheet: ΔIL = Vout·(1 − Vout/Vin)/(L·fsw) = 5·(1 − 5/12)/(3.3 µH·500 kHz) = **1.77 A p-p** (≈ 35 % of 5 A). The AP64500 Figure 1 / AP64501 EVM 5 V row uses 3.6 µH; 3.3 µH is a standard value close to it. Bourns SRP1038A-3R3M: 11 A Irms, 20 A Isat, 11.8 mΩ max DCR → fits 5 A + ripple. |
 | C1, C2 | 2× 10 µF 50 V X7R 1206 | Datasheet Figure 1 / Table 1 and EVM BOM: 2× 10 µF 50 V X7R 1206. 50 V rating gives margin on the 12 V (max 40 V) input. |
 | C3 | 100 nF | Datasheet pin 1 (BST): “A 100nF capacitor is recommended from BST to SW”. |
-| C4 | 10 nF | Datasheet pin 4 (SS): Css = 10 nF, sets soft-start time. |
+| C4 | 200 kΩ | AP64500 pin 4 (RT/CLK): RT = 200 kΩ (±1 %) sets fsw = 500 kHz (450–550 kHz). C4 keeps its old designator but is now a resistor to GND. |
 | R4, C5 | 15.8 kΩ, 2.7 nF | Datasheet Table 1 / Figure 1 COMP network for VOUT = 5.0 V. |
 | C6–C8 | 3× 22 µF 25 V X7R 1210 | Datasheet Table 1 / EVM BOM: 3× 22 µF output. 25 V rating instead of the EVM's 16 V for more margin. |
 | C9 | 1000 µF 16 V | *Practice choice:* bulk capacitor for servo current pulses. Not required by the U2 datasheet. 16 V is the next standard rating above the 5 V rail. |
@@ -834,7 +852,10 @@ barrel jack must never be plugged into a reversed supply.
 | R5 | 330 Ω | *Practice choice:* WS2812 data-line series resistor, common value in WS2812 designs to reduce ringing and limit fault current. |
 | J2, J3, J4, J5 | 2.54 mm 1×3 headers | Standard headers for the WS2812 strip, the two servos and the UART link to the Raspberry Pi. |
 | J6 | 2.54 mm 2×6 header | *Practice choice:* debug/probe header: all rails, servo PWM and UART at one 2×6 connector (cheap, 2.54 mm jumper wires fit). |
-| SW1, SW2, SW3, SW4 | One switch per branch + main 12 V switch | *Practice choice:* E-Switch 500SSP1S1M2QEA SPDT slide switch, 5 A at 120 V AC / 28 V DC (silver contacts), one part for all four switches. `SW4` carries the full input current (≤ 1.76 A peak); `SW1` up to 3 A at 5 V; `SW2`/`SW3` ≤ 0.5 A. Mechanical slide switch: no MOSFET, no software. Footprint from E-Switch drawing T511008 rev E (§4). |
+| SW1–SW4 | EG1218 SPDT slide, 0.2 A 30 V DC | *Rev 5 practice choice:* the switch only pulls a MOSFET gate to GND (0.12 mA on `SW4`, 0.05 mA on `SW1`–`SW3`), so a small cheap switch is enough. Footprint `psu_footprints:SW_Slide_SPDT_E-Switch_EG1218`; see `DESIGN_NOTES_SWITCHES.md`. |
+| Q2, Q3 | IPD50P04P4L11ATMA2 | *Rev 5:* high-side switch for the main 12 V (`Q2`, up to ≈ 2 A, sees 12 V → −40 V part) and the servo 5 V (`Q3`, 2–3 A peak). Same TO-252 part as `Q1` (3 pcs total). |
+| Q4, Q5 | MMFTP3334K | *Rev 5:* high-side switch for the ESP32 (`Q4`, ≤ 0.5 A) and WS2812 strip (`Q5`, 0.5–0.6 A) on the 5 V rail. Diotec MMFTP3334K: −30 V, −4 A, RDS(on) ≤ 71 mΩ at Vgs = −10 V and ≤ 105 mΩ at −4.5 V; at 5 V the drop at 0.6 A is under 65 mV. Pinout 1 = G, 2 = S, 3 = D. |
+| R11–R14 | 100 kΩ 1 % 0603 | *Rev 5:* gate pull-up from gate to source for `Q2`–`Q5`. Keeps the P-MOSFET off when the switch is open; gate current in the switch ≈ 0.05–0.12 mA. |
 | J5 | 3-pin UART header | *Practice choice:* 3.3 V UART0 TX/RX + GND to a Raspberry Pi with jumper cables. TX/RX crossed on the cable. |
 | D2–D6 | Green 0805 LED | *Practice choice:* cheap common SMD indicator LED (JLCPCB basic KT-0805G or Kingbright KP-2012SGC). Green, Vf ≈ 2.1 V. |
 | R6 | 4.7 kΩ | 12 V LED series resistor: (12 − 2.1) V / 4.7 kΩ = **2.1 mA**; 21 mW in 0805. |

@@ -9,7 +9,9 @@ They are not in the order lists below.
 `SMFS1206P400` (1206, 4 A time-lag, 32 V DC) on footprint
 `Fuse:Fuse_1206_3216Metric`. The 5 × 20 mm fuse holder is removed.
 
-> **Rev 5 (30 Dec 2026) switch-channel parts — ordered instead of the 4 big switches:** `SW1`–`SW4` = `EG1218A` (E-Switch SPDT slide switch, 0.2 A 30 V DC, Mouser `612-EG1218A`, ≈ €0.76 each); `Q2`, `Q3` = `IPD50P04P4L11ATMA2` (TO-252 P-MOSFET, 2 more for Q1/Q2/Q3 total 3); `Q4`, `Q5` = `MMFTP3334K` (SOT-23 P-MOSFET,) ≈ €0.48 each; `R11`–`R14` = 100 kΩ 1 % 0603 (`RC0603FR-07100KL`, order 10). Status LEDs D2–D6 are direct (not switched); `SW3` switches only the WS2812 strip via `Q5`. Estimated channel cost ≈ €7.4, saving ≈ €5.4 against the four 5 A switches (estimate from earlier Octopart prices; Mouser live check still blocked). The old 500-series switch notes below are kept for reference only.
+> **Rev 5 (30 Dec 2026) switch-channel parts — used instead of the 4 big switches:** `SW1`–`SW4` = `EG1218` (E-Switch SPDT slide switch, 0.2 A 30 V DC; Mouser no. `612-EG1218`, MPN `EG1218`; the earlier `EG1218A` was dropped, see note below); `Q2`, `Q3` = `IPD50P04P4L11ATMA2` (TO-252 P-MOSFET, 2 more for Q1/Q2/Q3 total 3); `Q4`, `Q5` = `MMFTP3334K` (Diotec Semiconductor, SOT-23 P-MOSFET; pinout 1 = G, 2 = S, 3 = D; Mouser no. `637-MMFTP3334K`) ; `R11`–`R14` = 100 kΩ 1 % 0603 (`RC0603FR-07100KL`). Status LEDs D2–D6 are direct (not switched); `SW3` switches only the WS2812 strip via `Q5`. Estimated channel cost ≈ €7.4, saving ≈ €5.4 against the four 5 A switches (estimate; Mouser live check blocked). **Why this design: see `DESIGN_NOTES_SWITCHES.md`.** The old 500-series switch notes below are kept for reference only.
+>
+> **Mouser BOM line for the switch (30 Dec 2026):** The Mouser BOM tool did **not** match the switch with `612-EG1218A` (first test: "No Match Found For 612-EG1218A") nor with only the MPN `EG1218A` + Mfr `E-Switch` (second test: "No Match Found For N/A N/A"). So the switch was changed to the standard `EG1218` (same footprint, same 0.2 A 30 V DC rating; `EG1218A` differs only in a longer actuator). `psu_bom_mouser.csv` now has **Mouser no. `612-EG1218`**, MPN `EG1218`, Mfr `E-Switch`. Mouser data from E-Switch's distributor stock feed via oemsecrets (30 Dec 2026; Mouser blocks this machine): `612-EG1218` = MPN `EG1218`, 8,730 in stock, MOQ 1, US$0.72 at 1 pc (the old `612-EG1218A`: 1,985 in stock, US$0.81). If the Mouser BOM tool still does not match `EG1218`, Mouser EU likely does not carry the E-Switch EG series; in that case the switch must be bought elsewhere (DigiKey `EG1218` had 42,065 in stock; Heilind Europe 5,245; Farnell UK 54,783) or replaced by another small SPDT slide switch.
 
 ## How this was checked
 
@@ -81,10 +83,12 @@ come from Octopart's Mouser offers on 29 Dec 2026. Check them again in the cart.
 | U2 | 2 | `AP64501SP-13` | `AP64500SP-13` (621-AP64500SP-13) | 792 / 1 | Same 5 A, 3.8–40 V buck in SO-8EP. Runs at 500 kHz (with RT = 200 kΩ) instead of 570 kHz. Pin 4 is RT/CLK, not SS: **fit a 200 kΩ resistor in the C4 pads instead of the 10 nF cap**. Soft start is internal (4 ms). R4 15.8 kΩ + C5 2.7 nF match the AP64500 5 V table. |
 | C4 | 5 | `885012206065` (10 nF) | `RC0603FR-10200KL` (603-RC0603FR-10200KL) | 423,885 / 1 | Yageo 200 kΩ 1 % 0603 resistor. It takes the place of the 10 nF soft-start cap when U2 is the AP64500. |
 
-Note: the board files (`psu.kicad_sch`, `psu.kicad_pcb`, `psu_bom.csv`) still show
-the old parts. All substitutes fit the same footprints. Only C4 changes type
-(capacitor to resistor), so the schematic/PCB value of C4 must be updated before
-the board matches this order list.
+**Board updated 30 Dec 2026 to match this order list:** `psu.kicad_sch`, `psu.kicad_pcb`
+and `psu_bom.csv` now have `U2` = `AP64500SP-13` (symbol pin 4 = `RT/CLK`; net label
+`/RT`; ERC clean) and `C4` = 200 kΩ 1 % 0603 resistor `RC0603FR-10200KL` (symbol
+`Device:R`, footprint `Resistor_SMD:R_0603_1608Metric`; designator `C4` kept).
+`Q4`/`Q5` = Diotec `MMFTP3334K` (Mouser matched `637-MMFTP3334K`, Diotec
+Semiconductor; datasheet pinout 1 = G, 2 = S, 3 = D → fits the `Q_PMOS_GSD` symbol).
 
 ## Cheaper Mouser basket (exact quantities, no headers)
 

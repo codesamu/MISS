@@ -1,7 +1,7 @@
 Mouser Part Number,Mfr Part Number,Mfr Name,Quantity 1,Description
 963-MLASU31LBB5106MT,MLASU31LBB5106MTNA01,Taiyo Yuden,2,"10uF 50V X5R ceramic capacitor 1206, C1 C2 (alt. for CL31B106KBHNNNE)"
 ,C0603C104K5RACTU,KEMET,2,"100nF 50V X7R ceramic capacitor 0603, C3 C13"
-603-RC0603FR-10200KL,RC0603FR-10200KL,YAGEO,1,200k 1% 0603 resistor for C4 (RT pin when U2 = AP64500SP-13)
+603-RC0603FR-10200KL,RC0603FR-10200KL,YAGEO,1,200k 1% 0603 resistor at C4 (RT pin; U2 = AP64500SP-13)
 ,GRM1885C1H272JA01D,Murata,1,"2.7nF 50V C0G ceramic capacitor 0603, C5"
 710-885012109014,885012109014,Wurth Elektronik,3,"22uF 25V X5R ceramic capacitor 1210, C6 C7 C8 (alt. for CL32B226KAJNNNE)"
 ,EEU-FR1C102,Panasonic,1,"1000uF 16V low-ESR electrolytic capacitor radial 10mm, C9"
@@ -12,12 +12,12 @@ Mouser Part Number,Mfr Part Number,Mfr Name,Quantity 1,Description
 490-PJ-002AH,PJ-002AH,Same Sky,1,"DC barrel jack 5.5x2.1mm centre positive, J1"
 ,SRP1038A-3R3M,Bourns,1,"3.3uH power inductor, L1"
 ,IPD50P04P4L11ATMA2,Infineon,3,"P-channel MOSFET -40V TO-252, Q1 Q2 Q3"
-,MMFTP3334K,onsemi,2,"P-channel MOSFET -30V SOT-23, Q4 Q5"
+637-MMFTP3334K,MMFTP3334K,Diotec Semiconductor,2,"P-channel MOSFET -30V SOT-23, pinout G/S/D = 1/2/3, Q4 Q5"
 ,RC0805FR-0752K3L,YAGEO,1,"52.3k 1% 0805 resistor, R2"
 ,RC0805FR-0715K8L,YAGEO,1,"15.8k 1% 0805 resistor, R4"
 ,RC0805FR-07330RL,YAGEO,1,"330 Ohm 0805 resistor, R5"
 ,RC0805FR-074K7L,YAGEO,1,"4.7k 0805 resistor, R6"
 ,RC0805FR-071K5L,YAGEO,4,"1.5k 0805 resistor, R7 R8 R9 R10"
 603-RC0603FR-07100KL,RC0603FR-07100KL,YAGEO,4,"100k 1% 0603 resistor, R11 R12 R13 R14"
-612-EG1218A,EG1218A,E-Switch,4,"SPDT slide switch 0.2A 30V DC, gate control switch, SW1 SW2 SW3 SW4"
-621-AP64500SP-13,AP64500SP-13,Diodes Incorporated,1,"5A synchronous buck converter SOIC-8, 500kHz, needs 200k at C4, U2 (alt. for AP64501SP-13)"
+612-EG1218,EG1218,E-Switch,4,"SPDT slide switch 0.2A 30V DC, gate control switch, SW1 SW2 SW3 SW4 (Mouser no. 612-EG1218)"
+621-AP64500SP-13,AP64500SP-13,Diodes Incorporated,1,"5A synchronous buck converter SOIC-8, 500kHz, needs 200k at C4, U2"
