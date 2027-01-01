@@ -578,17 +578,7 @@
       "version": 5
     },
     "net_colors": {},
-    "netclass_assignments": {
-      "/+5V": "Power5",
-      "/VIN_SW": "Power5",
-      "/5V_SERVO": "Power5",
-      "/RAW_12V": "Power12",
-      "/VIN_F": "Power12",
-      "/VIN": "Power12",
-      "/SW": "Power12",
-      "/5V_ESP": "PowerAux",
-      "/5V_LED": "PowerAux"
-    },
+    "netclass_assignments": {},
     "netclass_patterns": []
   },
   "pcbnew": {

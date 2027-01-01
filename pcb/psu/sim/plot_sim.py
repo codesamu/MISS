@@ -20,14 +20,14 @@ i_leds = [d[:, 7], d[:, 8], d[:, 9], d[:, 10], d[:, 11]]
 led_names = ["D2 12V", "D3 5V", "D4 WS", "D5 SERVO", "D6 ESP32"]
 
 fig, ax = plt.subplots(2, 2, figsize=(12, 7.5), dpi=150)
-fig.suptitle("PSU simulation (rev 3): 12 V in, SW4 main, 5 V buck, 3 load switches, 5 status LEDs (averaged models)", fontsize=12)
+fig.suptitle("PSU simulation (rev 3, V3 fixes): 12 V in, Q1/Q2 main, AP64500 5 V buck (R4 47k, C5 2.2nF), Q3/Q4/Q5 load switches, 5 status LEDs (averaged models)", fontsize=11)
 
 # 1) Startup
 m = t_ms <= 5
 ax[0, 0].plot(t_ms[m], v5[m], label="+5V")
-ax[0, 0].plot(t_ms[m], v_srv[m], label="5V_SERVO (SW1)")
-ax[0, 0].plot(t_ms[m], v_esp[m], label="5V_ESP (SW2)")
-ax[0, 0].plot(t_ms[m], v_led[m], label="5V_LED (SW3)")
+ax[0, 0].plot(t_ms[m], v_srv[m], label="5V_SERVO (Q3)")
+ax[0, 0].plot(t_ms[m], v_esp[m], label="5V_ESP (Q4)")
+ax[0, 0].plot(t_ms[m], v_led[m], label="5V_LED (Q5)")
 ax[0, 0].set_title("Startup (0-5 ms)")
 ax[0, 0].set_xlabel("Time (ms)")
 ax[0, 0].set_ylabel("Voltage (V)")

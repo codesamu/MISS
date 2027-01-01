@@ -47,8 +47,8 @@ reference designators; the refs are written in the description.
 |---|---|---|---|
 | C1, C2 | 4 | `CL31B106KBHNNNE` | 10 µF 50 V 1206 X7R. If out of stock: `CL31A106KBHNNNE` (X5R). |
 | C3, C13 | 10 | `C0603C104K5RACTU` | 100 nF 50 V 0603 X7R |
-| C4 | 5 | `885012206065` (Mouser no. 710-885012206065) | 10 nF 0603, Wurth |
-| C5 | 5 | `GRM1885C1H272JA01D` | 2.7 nF 50 V 0603 C0G |
+| C4 | 5 | `885012206065` (Mouser no. 710-885012206065) | 10 nF 0603, Wurth (old soft-start cap; now replaced by the 200 kΩ RT resistor `RC0603FR-10200KL`) |
+| C5 | 5 | `GRM1885C1H222JA01D` | 2.2 nF 50 V 0603 C0G (V3 fix; was 2.7 nF `GRM1885C1H272JA01D`) |
 | C6, C7, C8 | 4 | `CL32B226KAJNNNE` | 22 µF 25 V 1210 X7R |
 | C9 | 2 | `EEU-FR1C102` | 1000 µF 16 V |
 | C12 | 5 | `GRM21BR61E106KA73L` | 10 µF 25 V 0805. The BOM part `CL21B106KAFNNNE` has no listing on Octopart; use this Murata part. |
@@ -61,7 +61,7 @@ reference designators; the refs are written in the description.
 | L1 | 2 | `SRP1038A-3R3M` | Bourns 3.3 µH |
 | Q1 | 2 | `IPD50P04P4L11ATMA2` (or `IPD50P04P4L11ATMA1`) | Infineon P-FET TO-252 |
 | R2 | 10 | `RC0805FR-0752K3L` | 52.3 kΩ 1 % 0805 |
-| R4 | 10 | `RC0805FR-0715K8L` | 15.8 kΩ 1 % 0805 |
+| R4 | 10 | `RC0805FR-0747KL` | 47 kΩ 1 % 0805 |
 | R5 | 5 | `RC0805FR-07330RL` | 330 Ω 0805 |
 | R6 | 5 | `RC0805FR-074K7L` | 4.7 kΩ 0805 |
 | R7–R10 | 10 | `RC0805FR-071K5L` | 1.5 kΩ 0805 |
@@ -80,7 +80,7 @@ come from Octopart's Mouser offers on 29 Dec 2026. Check them again in the cart.
 | C1, C2 | 4 | `CL31B106KBHNNNE` | `MLASU31LBB5106MTNA01` (963-MLASU31LBB5106MT) | 11,918 / 1 | Taiyo Yuden 10 µF 50 V 1206, **X5R** ±20 % (old was X7R). Same size and value; fine on the 12 V input, but capacitance drops a bit more with DC bias. |
 | C6, C7, C8 | 4 | `CL32B226KAJNNNE` | `C1210C226K3RACTU` (80-C1210C226K3R) | 16,264 / 1 | Kemet/Yageo 22 µF 25 V 1210 **X7R** ±10 %. Same dielectric and size. |
 | SW1–SW4 | 4 | `500SSP1S1M2QEA` | `500SSP1S2M2QEA` (612-500SSP1S2M2QEA) | 8,017 / 1 | Same E-Switch 500 series, SPDT on-on, 5 A 120 V AC / 28 V DC, silver, PC mount. Only the knob is taller: 7.24 mm instead of 5.08 mm. |
-| U2 | 2 | `AP64501SP-13` | `AP64500SP-13` (621-AP64500SP-13) | 792 / 1 | Same 5 A, 3.8–40 V buck in SO-8EP. Runs at 500 kHz (with RT = 200 kΩ) instead of 570 kHz. Pin 4 is RT/CLK, not SS: **fit a 200 kΩ resistor in the C4 pads instead of the 10 nF cap**. Soft start is internal (4 ms). R4 15.8 kΩ + C5 2.7 nF match the AP64500 5 V table. |
+| U2 | 2 | `AP64501SP-13` | `AP64500SP-13` (621-AP64500SP-13) | 792 / 1 | Same 5 A, 3.8–40 V buck in SO-8EP. Runs at 500 kHz (with RT = 200 kΩ) instead of 570 kHz. Pin 4 is RT/CLK, not SS: **fit a 200 kΩ resistor in the C4 pads instead of the 10 nF cap**. Soft start is internal (4 ms). R4 47 kΩ + C5 2.2 nF are the AP64500 compensation for COUT ≈ 1 mF (datasheet eq. 17/18, 5 A); the V3 fixes change them from 15.8 kΩ / 2.7 nF. |
 | C4 | 5 | `885012206065` (10 nF) | `RC0603FR-10200KL` (603-RC0603FR-10200KL) | 423,885 / 1 | Yageo 200 kΩ 1 % 0603 resistor. It takes the place of the 10 nF soft-start cap when U2 is the AP64500. |
 
 **Board updated 30 Dec 2026 to match this order list:** `psu.kicad_sch`, `psu.kicad_pcb`
@@ -162,7 +162,7 @@ TME prices and stock seen on Octopart (price for 1 pc, EUR):
 | `PJ-002AH` barrel jack | 1,323 | €0.55 |
 | `CL32B226KAJNNNE` 22 µF 1210 | 3,448 | €1.94 |
 | `EEU-FR1C102` 1000 µF | 4,091 | €0.79 |
-| `GRM1885C1H272JA01D` 2.7 nF | 4,364 | €0.09 |
+| `GRM1885C1H222JA01D` 2.2 nF | (check) | €0.09 |
 | `BZT52C12-7-F` zener | 0 | €0.15 |
 | `CL31B106KBHNNNE` 10 µF 1206 X7R | 0 | €1.07 |
 | `KP-2012SGC` green LED | no TME offer (Octopart) | — |
@@ -192,7 +192,7 @@ Prices: unit price from the shop; line = unit × order quantity.
 | C1, C2 | [CL31A106KBHNNNE](https://www.reichelt.com/de/en/shop/search/CL31A106KBHNNNE) — 10 µF 50 V 1206, X5R ±10 % (in stock; the X7R part CL31B106KBHNNNE €0.46 is **out of stock until 3/1/2027**) | €0.45 | 2 | **4** | €1.80 |
 | C3, C13 | [CL10B104KB8SFNC](https://www.reichelt.com/de/en/shop/search/CL10B104KB8SFNC) — 100 nF 50 V 0603 X7R | €0.06 | 2 | **10** | €0.60 |
 | C4 | [CL10B103KB8NNNC](https://www.reichelt.com/de/en/shop/search/CL10B103KB8NNNC) — 10 nF 50 V 0603 X7R (BOM says 25 V; 50 V is fine) | €0.03 | 1 | **5** | €0.15 |
-| C5 | [GRM1885C1H272J](https://www.reichelt.com/de/en/shop/search/GRM1885C1H272J) — 2.7 nF 50 V 0603 C0G, ±5 % | €0.02 | 1 | **5** | €0.10 |
+| C5 | [GRM1885C1H222J](https://www.reichelt.com/de/en/shop/search/GRM1885C1H222J) — 2.2 nF 50 V 0603 C0G, ±5 % | €0.02 | 1 | **5** | €0.10 |
 | C6, C7, C8 | [CL32B226KAJNNNE](https://www.reichelt.com/de/en/shop/search/CL32B226KAJNNNE) — 22 µF 25 V 1210 X7R (exact MPN) | €1.40 | 3 | **4** | €5.60 |
 | C9 | [RAD LXZ 16/1K0](https://www.reichelt.com/de/en/shop/search/RAD%20LXZ%2016/1K0) — 1000 µF 16 V low-ESR radial, 10 × 20 mm, RM 5 | €0.29 | 1 | **2** | €0.58 |
 | C12 | [GRM21BZ71E106K](https://www.reichelt.com/de/en/shop/search/GRM21BZ71E106K) — 10 µF 25 V 0805 X7R | €0.11 | 1 | **5** | €0.55 |
@@ -235,11 +235,11 @@ quantities include 1 spare where cheap:
 
 | BOM ref | Exact part | Need | Suggested order | Search links |
 |---|---|---|---|---|
-| J1 | Same Sky / CUI `PJ-002AH` (or PJ-102AH) barrel jack 5.5×2.1, right-angle PCB | 1 | 2 | [Mouser](https://www.mouser.at/c/?q=PJ-002AH), [DigiKey](https://www.digikey.at/en/products/result?keywords=PJ-002AH), [TME](https://www.tme.eu/at/en/katalog/?search=PJ-002AH) |
+| J1 | Same Sky `PJ-002AH` barrel jack 5.5×2.1, right-angle PCB | 1 | 2 | [Mouser](https://www.mouser.at/c/?q=PJ-002AH), [DigiKey](https://www.digikey.at/en/products/result?keywords=PJ-002AH), [TME](https://www.tme.eu/at/en/katalog/?search=PJ-002AH) |
 | L1 | Bourns `SRP1038A-3R3M` 3.3 µH shielded inductor | 1 | 2 | [Mouser](https://www.mouser.at/c/?q=SRP1038A-3R3M), [DigiKey](https://www.digikey.at/en/products/result?keywords=SRP1038A-3R3M), [TME](https://www.tme.eu/at/en/katalog/?search=SRP1038A-3R3M) |
 | Q1 | Infineon `IPD50P04P4L11ATMA2` P-FET TO-252 | 1 | 2 (or the Reichelt alt above ×2) | [Mouser](https://www.mouser.at/c/?q=IPD50P04P4L11ATMA2), [DigiKey](https://www.digikey.at/en/products/result?keywords=IPD50P04P4L11ATMA2) |
 | R2 | Yageo `RC0805FR-0752K3L` 52.3 kΩ 1 % 0805 (E96) | 1 | 10 | [Mouser](https://www.mouser.at/c/?q=RC0805FR-0752K3L), [DigiKey](https://www.digikey.at/en/products/result?keywords=RC0805FR-0752K3L) |
-| R4 | Yageo `RC0805FR-0715K8L` 15.8 kΩ 1 % 0805 (E96) | 1 | 10 | [Mouser](https://www.mouser.at/c/?q=RC0805FR-0715K8L), [DigiKey](https://www.digikey.at/en/products/result?keywords=RC0805FR-0715K8L) |
+| R4 | Yageo `RC0805FR-0747KL` 47 kΩ 1 % 0805 (E96) | 1 | 10 | [Mouser](https://www.mouser.at/c/?q=RC0805FR-0747KL), [DigiKey](https://www.digikey.at/en/products/result?keywords=RC0805FR-0747KL) |
 | SW1–SW4 | E-Switch `500SSP1S1M2QEA` slide switch SPDT, silver, 5 A 28 V DC (**must end in `QEA`**; `...REA` gold = 0.4 VA is wrong) | 4 | 4 (a 5th costs about €3–4 — your choice) | [Mouser](https://www.mouser.at/c/?q=500SSP1S1M2QEA), [DigiKey](https://www.digikey.at/en/products/result?keywords=500SSP1S1M2QEA), [TME](https://www.tme.eu/at/en/katalog/?search=500SSP1S1M2QEA), [Botland](https://botland.store/search?s=500SSP1S1M2QEA) |
 | U2 | Diodes `AP64501SP-13` 5 A buck SO-8EP | 1 | 2 | [Mouser](https://www.mouser.at/c/?q=AP64501SP-13), [DigiKey](https://www.digikey.at/en/products/result?keywords=AP64501SP-13), [TME](https://www.tme.eu/at/en/katalog/?search=AP64501SP-13) |
 | C1, C2 (optional) | Samsung `CL31B106KBHNNNE` X7R 10 µF 50 V 1206 — only if you want X7R instead of the Reichelt X5R | 2 | 4 | [Mouser](https://www.mouser.at/c/?q=CL31B106KBHNNNE), [DigiKey](https://www.digikey.at/en/products/result?keywords=CL31B106KBHNNNE) |
@@ -282,7 +282,7 @@ The old F1 was a 5 × 20 mm glass fuse in a vertical holder (Schurter FPG4):
 - Mouser, DigiKey, TME, Conrad, Botland, Farnell and e-tec.at blocked
   automated access from this machine — their MOQ, prices and stock are not
   verified here.
-- R2/R4 must stay 1 % E96 values (52.3 kΩ, 15.8 kΩ); do not use 51 kΩ/16 kΩ.
+- R2/R4 must stay 1 % E96 values (52.3 kΩ, 47 kΩ); do not use 51 kΩ/43 kΩ.
 - SW1–SW4: order the **QEA** (silver) version only.
 - SMD parts are generic except where an exact MPN is named; keep the case
   size (0805/0603/1206/1210) and voltage rating.

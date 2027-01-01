@@ -1,18 +1,23 @@
 * KiCad simulation models for pcb/psu/psu.kicad_sch
 * Averaged behavioral models. Not vendor switching models.
 *
-* ---------- U2: AP64501 5 A synchronous buck (averaged current-mode) ----------
-* Pin order matches U2 symbol pins: 1=BST 2=VIN 3=EN 4=SS 5=FB 6=COMP 7=GND 8=SW 9=EP
-* Soft-start: 5 uA into external C4 (10 nF) -> 0.8 V in 1.6 ms.
+* ---------- U2: AP64500 5 A synchronous buck (averaged current-mode) ----------
+* Pin order matches U2 symbol pins: 1=BST 2=VIN 3=EN 4=RT/CLK 5=FB 6=COMP 7=GND 8=SW 9=EP
+* Soft-start: internal 4 ms ramp to 0.8 V (no external SS capacitor).
 * Feedback: external R2/R3 sets Vout = 0.8 V * (1 + 52.3k/10k) = 4.984 V.
-* Compensation: external R4/C5 on COMP.
-.subckt AP64501_KICAD BST VIN EN SS FB COMP GND SW EP
+* Compensation: external R4 = 47 k / C5 = 2.2 nF on COMP; gm = 0.15 mS.
+* Inner current loop: Iout = 11.24 A/V * V(COMP) (0.089 V/A), 2 us lag.
+* RT/CLK pin (C4 = 200 k, 500 kHz) is a timing pin and is not modelled.
+.subckt AP64500_KICAD BST VIN EN RT FB COMP GND SW EP
 Ben enok GND V = min(max((V(EN)-0.8)/0.2,0),1) * min(max((V(VIN)-3.5)/0.3,0),1)
-Iss GND SS 5u
-Bref ref GND V = min(0.8, max(0, V(SS))) * V(enok)
-Bea GND COMP I = 1m*(V(ref)-V(FB))*V(enok)
+* Internal soft-start: 200 nA into 1 nF = 0.2 V/ms -> 0.8 V in 4 ms
+Iss GND nss 200n
+Css nss GND 1n
+Bref ref GND V = min(0.8, max(0, V(nss))) * V(enok)
+* Error amplifier, gm = 0.15 mS
+Bea GND COMP I = 0.15m*(V(ref)-V(FB))*V(enok)
 * Current command with 2 us lag
-Bcmd GND ilnode I = 25*V(COMP)*V(enok)
+Bcmd GND ilnode I = 11.24*V(COMP)*V(enok)
 Ril ilnode GND 1
 Cil ilnode GND 2u
 * Output current into SW pin (through external L1 to +5V)
@@ -23,7 +28,8 @@ Bin VIN GND I = V(ilnode)*max(V(SW),0)*1.10/max(V(VIN),0.1) + 40u*V(enok)
 Rbst BST SW 1G
 Rep EP GND 1G
 Rcomp COMP GND 1G
-.ends AP64501_KICAD
+Rrt RT GND 1G
+.ends AP64500_KICAD
 *
 * ---------- (U3 AMS1117-3.3 LDO: removed in rev 2) ----------
 *
@@ -49,8 +55,10 @@ Rgd G D 10Meg
 * Symbol pins: 1=K (cathode) 2=A (anode)
 .model LED_GREEN D (IS=1e-20 N=2.0 RS=10 CJO=20p BV=5 IBV=10u)
 *
-* ---------- SW1..SW4: SPDT toggle switch (E-Switch 100SP1T2B4M7QE) ----------
-* SW4 = main switch (VIN -> VIN_SW); SW1..SW3 = 5 V load switches.
+* ---------- SW1..SW4: SPDT slide switch (E-Switch EG1218) ----------
+* SW4 = /MAIN_GATE (Q2 gate); SW1..SW3 = /SERVO_GATE, /ESP_GATE, /LED_GATE.
+* The switches only pull MOSFET gates to GND (100 k gate pull-ups, about
+* 0.05..0.12 mA) and are not in the load current path.
 * Subckt nodes match the symbol pins: 1=A (switched out) 2=B (common in)
 * 3=C (open, no connect). The model is in the ON position: A-B closed (50 mOhm),
 * C open (1 GOhm). Toggle the position by editing Rab/Rcb if you want OFF.

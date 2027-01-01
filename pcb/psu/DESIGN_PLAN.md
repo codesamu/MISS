@@ -11,7 +11,7 @@ LDO (only 5 V is used).
 
 > **Rev 5 switch change (current schematic + PCB):** the four 5 A slide switches are replaced by small `EG1218` SPDT slide switches (0.2 A 30 V DC) that control P-MOSFET high-side switches. `SW4` drives `Q2` (`IPD50P04P4L11ATMA2`, TO-252) for `VIN` → `VIN_SW`; `SW1`, `SW2`, `SW3` drive `Q3` (TO-252, `+5V` → `5V_SERVO`), `Q4` and `Q5` (`MMFTP3334K`, SOT-23, `+5V` → `5V_ESP` / `5V_LED`). Each gate has a 100 kΩ pull-up (`R11`–`R14`, 0603) to its source; switch pin 2 = GND, pin 1 = gate, pin 3 = NC. Status LEDs D2–D6 stay directly on their rails. DRC: 0 errors, 0 unconnected (only the two pre-existing library-mismatch notices). `psu_bom.csv` and `psu_bom_mouser.csv` are updated; the §4 table below now lists the rev 5 switch parts too. **Why this design:** see `DESIGN_NOTES_SWITCHES.md` (small switch only switches the MOSFET gate; Q1–Q3 are the large TO-252 part for 12 V / servo current; Q4/Q5 are the small SOT-23 part for ESP32 / LED strip). The switch is E-Switch `EG1218` (Mouser no. `612-EG1218`). The earlier `EG1218A` was dropped because the Mouser BOM tool did not match it by Mouser number or by MPN; `EG1218` has the same footprint and rating, only a shorter actuator.
 >
-> **Buck change (30 Dec 2026):** `U2` is now `AP64500SP-13` (same SO-8EP, 5 A; the part in the Mouser order). Pin 4 is `RT/CLK`, not `SS`: `C4` is now a 200 kΩ 1 % 0603 resistor (`RC0603FR-10200KL`, designator `C4` kept) from pin 4 to GND → **500 kHz**. Soft start is internal (4 ms). R4 15.8 kΩ + C5 2.7 nF are the AP64500 5 V compensation values; R2/R3 52.3 kΩ/10 kΩ give the same 4.98 V. `Q4`/`Q5` = Diotec Semiconductor `MMFTP3334K` (Mouser no. `637-MMFTP3334K`; pinout 1 = G, 2 = S, 3 = D, as on the board).
+> **Buck change (30 Dec 2026):** `U2` is now `AP64500SP-13` (same SO-8EP, 5 A; the part in the Mouser order). Pin 4 is `RT/CLK`, not `SS`: `C4` is now a 200 kΩ 1 % 0603 resistor (`RC0603FR-10200KL`, designator `C4` kept) from pin 4 to GND → **500 kHz**. Soft start is internal (4 ms). R4 47 kΩ + C5 2.2 nF are the AP64500 compensation for COUT ≈ 1 mF (V3 fixes, dated 1 Jan 2027; before: 15.8 kΩ + 2.7 nF); R2/R3 52.3 kΩ/10 kΩ give the same 4.98 V. `J1` now uses the project footprint `psu_footprints:PJ-002AH_Horizontal` (drawn from the PJ-002AH datasheet). `Q4`/`Q5` = Diotec Semiconductor `MMFTP3334K` (Mouser no. `637-MMFTP3334K`; pinout 1 = G, 2 = S, 3 = D, as on the board).
 
 Status (rev 3 schematic, rev 4 PCB): **schematic, PCB layout, Gerbers and simulation are current.**
 `psu.pdf` is the rendered schematic (rev 3). ERC: 0 errors (one
@@ -21,10 +21,23 @@ ERC is clean (0 violations; the old U2 library-mismatch warning is gone).
 `psu_pcb_preview.png` are rev 4 (rev 3 schematic + new layout with all pin
 headers at the board edge, see §5). `psu_bom.csv` is the bill of materials
 (25 lines, 44 parts). All 42 part footprints have 3D models (see §4).
-**Open before ordering:** verify the `J2` pin order and the `J1`
-footprint (§7).
+**Open before ordering:** verify the `J2` pin order (§7). `J1` now uses its own
+PJ-002AH footprint (V3 fix). See `REVIEW_TODO.md` for the done fixes and the
+open items for a later revision.
 
 ---
+
+> **V3 fixes (1 Jan 2027, after the GPT Astra review of `535ae80`):** custom
+> `psu_footprints:PJ-002AH_Horizontal` footprint for `J1` (the part in the BOM stays
+> Same Sky `PJ-002AH`, Mouser `490-PJ-002AH`); parallel vias on the `+5V` and
+> `5V_SERVO` F.Cu↔B.Cu transitions (main +5V 3 vias, Q3 source 3 vias, servo
+> output 2 vias, servo bottom 3 vias); buck compensation R4 = 47 kΩ 1 % +
+> C5 = 2.2 nF C0G (with the 1000 µF C9; was 15.8 kΩ + 2.7 nF) and a solid GND
+> connection for C5.2; `C3`, `R4`, `C5` moved next to `U2`; simulation updated to
+> the `AP64500` model (internal 4 ms soft start, MOSFET on-resistances in the
+> load path). 1 oz copper (35 µm) is kept; no thicker PCB. `R1`/`R3` are from
+> own stock, no BOM change. Done items and the later-revision items 7–10 are in
+> `REVIEW_TODO.md`.
 
 ## 1. What this board does (decisions in short)
 
@@ -143,8 +156,8 @@ U2 pinout: 1 BST, 2 VIN, 3 EN, 4 RT/CLK, 5 FB, 6 COMP, 7 GND, 8 SW,
 | `FB` | U2.5 (FB) | R3.1 (10 kΩ) | Feedback node |
 | `+5V` | R2.1 | — | 52.3 k top resistor to FB |
 | `GND` | R3.2 | GND | 10 k bottom resistor |
-| `COMP` | U2.6 (COMP) | R4.1 (15.8 kΩ) | Compensation |
-| `COMP_RC` | R4.2 | C5.1 (2.7 nF) | Series RC |
+| `COMP` | U2.6 (COMP) | R4.1 (47 kΩ) | Compensation |
+| `COMP_RC` | R4.2 | C5.1 (2.2 nF) | Series RC |
 | `GND` | C5.2 | GND | — |
 | `GND` | U2.7, U2.9 (EP) | GND | Exposed pad to GND plane via thermal vias |
 
@@ -326,7 +339,7 @@ assigned in `psu.kicad_sch`.
 | D1 | BZT52C12 (12 V zener) | `Diode_SMD:D_SOD-123` | 1 | Diodes BZT52C12-7-F | Mouser EU, DigiKey |
 | L1 | SRP1038A-3R3M (3.3 µH) | `Inductor_SMD:L_Bourns_SRP1038C_10.0x10.0mm` | 1 | Bourns SRP1038A-3R3M | Mouser EU, DigiKey |
 | F1 | 4 A time-lag SMD fuse 1206 (32 V DC) | `Fuse:Fuse_1206_3216Metric` | 1 | Polytronics SMFS1206P400 | Reichelt |
-| J1 | DC barrel jack 5.5×2.1 | `Connector_BarrelJack:BarrelJack_CUI_PJ-102AH_Horizontal` | 1 | Same Sky PJ-002AH (verify footprint) | Mouser EU, DigiKey |
+| J1 | DC barrel jack 5.5×2.1 | `psu_footprints:PJ-002AH_Horizontal` (custom, see notes) | 1 | Same Sky PJ-002AH (Mouser 490-PJ-002AH) | Mouser EU, DigiKey |
 | J2 | WS2812 strip (5V/DI/GND) | `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | 1 | generic 1×3 header | Reichelt, Mouser EU |
 | J3, J4 | servo GND/+5V/SIG | `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | 2 | generic 1×3 header | Reichelt, Mouser EU |
 | J5 | UART GND/TX/RX | `Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical` | 1 | generic 1×3 header | Reichelt, Mouser EU |
@@ -336,7 +349,7 @@ assigned in `psu.kicad_sch`.
 | R1 | 10 kΩ | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-0710KL | Reichelt, Mouser EU |
 | R2 | 52.3 kΩ 1 % | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-0752K3L | Mouser EU, DigiKey |
 | R3 | 10 kΩ 1 % | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-0710KL | Mouser EU, DigiKey |
-| R4 | 15.8 kΩ 1 % | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-0715K8L | Mouser EU, DigiKey |
+| R4 | 47 kΩ 1 % | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-0747KL | Mouser EU, DigiKey |
 | R5 | 330 Ω | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-07330RL | Mouser EU, DigiKey |
 | R6 | 4.7 kΩ | `Resistor_SMD:R_0805_2012Metric` | 1 | Yageo RC0805FR-074K7L | Reichelt, Mouser EU |
 | R7–R10 | 1.5 kΩ | `Resistor_SMD:R_0805_2012Metric` | 4 | Yageo RC0805FR-071K5L | Reichelt, Mouser EU |
@@ -344,7 +357,7 @@ assigned in `psu.kicad_sch`.
 | C1, C2 | 10 µF 50 V X7R | `Capacitor_SMD:C_1206_3216Metric` | 2 | Samsung CL31B106KBHNNNE | Mouser EU, DigiKey |
 | C3, C13 | 100 nF 50 V X7R | `Capacitor_SMD:C_0603_1608Metric` | 2 | Kemet C0603C104K5RACTU | Reichelt, Mouser EU |
 | C4 | 200 kΩ 1 % 0603 (RT resistor) | `Resistor_SMD:R_0603_1608Metric` | 1 | Yageo RC0603FR-10200KL | Mouser EU, DigiKey |
-| C5 | 2.7 nF 50 V C0G | `Capacitor_SMD:C_0603_1608Metric` | 1 | Murata GRM1885C1H272JA01D | Mouser EU, DigiKey |
+| C5 | 2.2 nF 50 V C0G | `Capacitor_SMD:C_0603_1608Metric` | 1 | Murata GRM1885C1H222JA01D | Mouser EU, DigiKey |
 | C6, C7, C8 | 22 µF 25 V X7R | `Capacitor_SMD:C_1210_3225Metric` | 3 | Samsung CL32B226KAJNNNE | Mouser EU, DigiKey |
 | C9 | 1000 µF 16 V | `Capacitor_THT:CP_Radial_D10.0mm_P5.00mm` | 1 | Panasonic EEU-FR1C102 | Mouser EU, Reichelt |
 | C12 | 10 µF 25 V X7R | `Capacitor_SMD:C_0805_2012Metric` | 1 | Samsung CL21B106KAFNNNE | Mouser EU, DigiKey |
@@ -383,10 +396,18 @@ Notes:
   footprint had only 22.86 mm row spacing and was wrong. The module antenna
   end overhangs the top board edge and sits over a copper-free keep-out.
   Solder the two 1×19 female headers into these pads.
-- **J1 footprint:** the stock `PJ-102AH` barrel-jack footprint is used
-  as the closest standard footprint. Verify the pad spacing against the
-  PJ-002AH data sheet before ordering the PCB, or draw a PJ-002AH
-  footprint from its data sheet.
+- **J1 footprint (V3 fix, 1 Jan 2027):** `psu_footprints.pretty/PJ-002AH_Horizontal.kicad_mod`
+  is drawn from the Same Sky PJ-002AH datasheet Recommended PCB Layout (top
+  view), so the part that is ordered (Mouser 490-PJ-002AH) matches the board.
+  Origin at the centre of the front face, body 9.0 × 14.4 mm, placed at
+  (13, 0): pin 1 centre pin slot 3.5 × 1.0 mm in a 4.3 × 1.8 mm pad at
+  (13, 13.7) = `RAW_12V`; pin 2 slot 3.0 × 1.0 mm in a 3.8 × 1.8 mm pad at
+  (13, 7.7) = `GND`; pin 3 slot 1.0 × 3.0 mm (vertical) in a 1.8 × 3.8 mm
+  pad at (8.3, 10.7) = `GND`. `RAW_12V` runs F.Cu 1.2 mm from J1.1
+  (13, 13.7) to F1.1 (23.1, 4.5). The 3D body is the official Same Sky
+  PJ-002AH STEP model (`3dmodels/Same_Sky_PJ-002AH.step`, offset (0, 0, 6.5),
+  rotate (270, 0, 270)); it matches this footprint: body 9.0 × 11.0 × 14.4 mm,
+  barrel axis 6.5 mm above the PCB, three pins in the three slots.
 - `psu_custom.kicad_sym` contains the AP64500 symbol (used) and the AP64501 symbol; `psu_custom` and
   `psu_footprints` are registered in the project `sym-lib-table` and
   `fp-lib-table`.
@@ -401,7 +422,7 @@ Mounting holes (`MH1`–`MH4`) are PCB features, not BOM parts.
 **3D models (rev 4):** all 42 part footprints in `psu.kicad_pcb` have a 3D
 model; 38 use the KiCad stock libraries and 4 use the closest available stock
 model:
-- `U1` and `SW1`–`SW4`: project-local STEP models in `pcb/psu/3dmodels/`,
+- `U1`, `J1` and `SW1`–`SW4`: project-local STEP models in `pcb/psu/3dmodels/`,
   referenced as `${KIPRJMOD}/3dmodels/…`. `ESP32-DEVKITC.step` is a real
   board model downloaded from GitHub (repo `dong-higenis/HS-ESP32-DevkitC-V4-USB-C`,
   `hardware/hg_esp32_devkit_v4_V1.step`, an Onshape AP242 export, 21 MB,
@@ -424,10 +445,12 @@ model:
 - `L1` → `L_Bourns_SRP1050WA.step` (11 × 10 × 5.1 mm instead of 10 × 10 × 3.8 mm).
 - `F1` → no 3D model (SMD 1206 fuse; body 3.2 × 1.6 × 1.1 mm on the
   stock footprint).
-- `J1` → `BarrelJack_CUI_PJ-063AH_Horizontal.step` (13 mm deep instead of
-  14.6 mm), rotated 180° about Z with offset (0, −11, 0) so the round
-  barrel opening faces the top board edge like the PJ-102AH footprint; the
-  plug enters from the top edge of the board.
+- `J1` → `Same_Sky_PJ-002AH.step`, the official Same Sky 3D model for the
+  ordered part (from the PJ-002AH 3D model page, STEP AP214). Offset
+  (0, 0, 6.5), rotate (270, 0, 270) (footprint origin at the front-face
+  centre, placed at (13, 0)): the round barrel opening faces the top board
+  edge and the three pins land in the three pads. The footprint is
+  `psu_footprints:PJ-002AH_Horizontal`.
 - `U2` → `SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.81mm.step` (same 3.9 × 4.9 mm
   body; exposed pad 3.81 mm instead of 3.3 mm).
 - The four mounting holes have no 3D model (they are holes, not parts).
@@ -558,7 +581,7 @@ Net classes in `psu.kicad_pro`: Default 0.3 mm (clearance 0.2 mm, via
 - [x] Check U2 thermal pad = GND; U1 GND pins 14/32/38 = GND; J1 pin 1
       = +12 V (checked in the netlist and in the board nets).
 - [x] U1 footprint pad numbering and geometry match the old ESP32 board
-      footprint (see §4); J1 is the stock PJ-102AH footprint.
+      footprint (see §4); J1 uses the project PJ-002AH footprint (`psu_footprints:PJ-002AH_Horizontal`).
 - [x] `SW1`–`SW4` footprint (4.7 mm pitch, 1.9 mm drill, pad order 1–2–3)
       and rating checked against the E-Switch drawing T511008 rev E for
       `500SSP1S1M2QEA` (5 A @ 120 V AC or 28 V DC).
@@ -612,14 +635,14 @@ Net classes in `psu.kicad_pro`: Default 0.3 mm (clearance 0.2 mm, via
 - **PCB, Gerbers and preview are rev 4** (`psu.kicad_pcb`, `gerbers/`,
   `psu_jlcpcb_gerbers.zip`, `psu_pcb_preview.png`). They match the rev 3
   schematic (42 footprints + 4 mounting holes, 0 unconnected). Before
-  ordering, check the open items below (J2 pin order, J1 footprint).
+  ordering, check the open items below (J2 pin order) and `REVIEW_TODO.md`.
   `psu_bom.csv` (rev 4) and the 3D models are current. Four 3D models are
   nearest stock stand-ins, the slide switch steps are simple project
   drawings, and the downloaded `U1` board model is the USB-C clone variant
   (see §4); use them for viewing only, not as mechanical drawings for the
-  case. The `J1` model is rotated 180° (offset −11 mm in Y) so its
-  barrel opening faces the top board edge, in line with the PJ-102AH
-  footprint and the `+12V IN` label.
+  case. The `J1` model is rotated 180° (offset −9 mm in Y in the PJ-002AH
+  footprint, origin at the front-face centre) so its barrel opening faces the
+  top board edge, in line with the `+12V IN` label.
 - **U1 footprint corrected in rev 3:** the rev 1/2 PSU footprint had
   22.86 mm row spacing, which does not fit the ESP32-DevKitC 38-pin module.
   It now uses the geometry of the verified old ESP32 board footprint
@@ -703,25 +726,33 @@ Net classes in `psu.kicad_pro`: Default 0.3 mm (clearance 0.2 mm, via
 - J2 pin order is assumed `1 = +5V, 2 = DI, 3 = GND`; verify against the
   actual strip connector before soldering.
 - Servo PWM is 3.3 V logic; typical hobby servos accept it.
-- J1 footprint is the stock CUI PJ-102AH footprint; verify it against
-  the PJ-002AH drawing before ordering the PCB.
+- J1 footprint is the project footprint `psu_footprints:PJ-002AH_Horizontal`
+  drawn from the PJ-002AH datasheet (see §4).
 - U1 footprint is project-local (2×19 THT pads, 2.54 mm pitch, 25.4 mm row
   spacing, 1.53 mm pads, 1.02 mm drill), identical to the old ESP32 board
   footprint. Check pad 1 orientation against your DevKit (pin 1 = square
   pad, top-left, antenna side up).
 - ERC is clean (0 violations). The old mismatch warning on U2 is gone: the
   schematic symbol and `psu_custom.kicad_sym` now agree.
-- The U2 values follow the Diodes Inc. AP64500 datasheet 5 V application
-  (RT = 200 kΩ → 500 kHz, COMP 15.8 kΩ + 2.7 nF, internal 4 ms soft start).
+- The U2 values follow the Diodes Inc. AP64500 datasheet (RT = 200 kΩ →
+  500 kHz, internal 4 ms soft start). COMP = R4 47 kΩ + C5 2.2 nF follows
+  datasheet eq. 17/18 for COUT ≈ 1 mF (3×22 µF + 1000 µF) at 5 A; the
+  analytic loop model gives fc ≈ 2.3–3.6 kHz and phase margin 73–118° over
+  the Rc9 / Cc / Ro tolerances (the old 15.8 kΩ + 2.7 nF gave ≈ 1.7 kHz and
+  only 45–48° with the 1000 µF bulk cap).
 
 ---
 
-## 8. Simulation results (rev 3: 12 V in → SW4 → 5 V, 4 switches, 5 status LEDs)
+## 8. Simulation results (rev 3, V3 fixes: 12 V in → Q1/Q2 → AP64500 5 V → Q3/Q4/Q5 → loads, 5 status LEDs)
 
 Run `ngspice -b -o sim.log psu_sim.cir` in `pcb/psu/sim/` (see
 `pcb/psu/sim/README.md`). `sim/psu_sim.cir` is a separate testbench with
-averaged behavioral models for `U2`, switch models (`SW_SPDT_KICAD`, ON
-position, used for `SW4` and `SW1`–`SW3`) and the LED model (`LED_GREEN`).
+averaged behavioral models for `U2` (`AP64500_AVG`: internal 4 ms soft-start,
+gm = 0.15 mS, current loop 11.24 A/V, 2 µs lag, RT pin not modelled) and the
+LED model (`LED_GREEN`). The load-path switches are the MOSFET on-resistances:
+Q1/Q2 10.6 mΩ, Q3 17.2 mΩ, Q4/Q5 105 mΩ. The four EG1218 slide switches
+(`SW_SPDT_KICAD` in the schematic) only pull the MOSFET gates to GND and carry
+no load current, so they are not in the load path.
 It does not model switching ripple. The schematic also simulates in KiCad:
 `Sim.*` fields on `U2`, `F1`, `Q1`, `SW1`–`SW4` and `D2`–`D6` point to
 `sim/psu_kicad.lib`.
@@ -733,19 +764,19 @@ current: 1.9 A nominal, 3.8 A at the servo pulse. 12 V source rise 0.5 ms.
 | Quantity | Result |
 |---|---|
 | `+5V` nominal | 4.984 V |
-| `+5V` startup peak / time to 4.9 V | 5.001 V / 1.57 ms |
-| `+5V` trough at servo pulse (3.8 A) | 4.958 V, recovers to 4.984 V |
-| `5V_SERVO` nominal / at 3 A pulse | 4.935 V / 4.814 V (peak avg 4.839 V) |
-| `5V_ESP` nominal / min at pulse | 4.964 V / 4.939 V |
-| `5V_LED` nominal / min at pulse | 4.959 V / 4.933 V |
-| 12 V input current nominal / peak | 0.870 A / 1.759 A |
-| 5 V output current nominal / peak | 1.888 A / 3.798 A |
-| Status LED currents D2 / D3 / D4 / D5 / D6 | 2.10 / 1.94 / 1.92 / 1.84 / 1.92 mA |
+| `+5V` startup peak / time to 4.9 V | 5.027 V / 3.94 ms (internal 4 ms soft-start) |
+| `+5V` trough at servo pulse (3.85 A) | 4.911 V, recovers to 4.984 V |
+| `5V_SERVO` nominal / at 3 A pulse | 4.967 V / 4.861 V (peak avg 4.933 V) |
+| `5V_ESP` nominal / min at pulse | 4.942 V / 4.870 V |
+| `5V_LED` nominal / min at pulse | 4.932 V / 4.860 V |
+| 12 V input current nominal / peak | 0.868 A / 1.772 A |
+| 5 V output current nominal / peak | 1.890 A / 3.850 A |
+| Status LED currents D2 / D3 / D4 / D5 / D6 | 2.10 / 1.94 / 1.90 / 1.90 / 1.91 mA |
 
-Drops across the switches are the 50 mΩ model contact resistance at the
-switch current (SW4: 44 mV at 0.87 A, 88 mV at 1.76 A; SW1: 50 mV at 1 A,
-150 mV at 3 A; SW2: 20 mV; SW3: 25 mV). The 4 A fuse gives margin over the
-1.76 A peak input current.
+The drops are the MOSFET on-resistances at the branch current (Q3: 52 mV at
+3 A; Q4: 42 mV at 0.4 A; Q5: 52 mV at 0.5 A; Q1 + Q2: 18 mV at 0.87 A,
+37 mV at 1.77 A). The 4 A fuse gives margin over the 1.77 A peak input
+current.
 
 The SPICE netlist exported from the schematic
 (`kicad-cli sch export netlist --format spice`) contains `LED_GREEN` for
@@ -768,10 +799,10 @@ the schematic. Models are in `pcb/psu/sim/psu_kicad.lib` and are assigned via
 
 | Symbol | Model | Notes |
 |---|---|---|
-| U2 | `AP64501_KICAD` (averaged buck model, feedback R2/R3 = 4.984 V; the sim deck still uses the AP64501 model and does not model the RT pin) | subckt |
+| U2 | `AP64500_KICAD` (averaged AP64500 buck: internal 4 ms soft-start, gm 0.15 mS, loop 11.24 A/V, feedback R2/R3 = 4.984 V; RT pin not modelled) | subckt |
 | F1 | `FUSE_4A` | 20 mΩ series resistance |
 | Q1 | `PMOS_REVPROT` | 15 mΩ on-resistance |
-| SW1–SW4 | `SW_SPDT_KICAD` | SPDT switch, ON position: pin 1–2 closed 50 mΩ, pin 3 open |
+| SW1–SW4 | `SW_SPDT_KICAD` | SPDT slide switch (EG1218), ON position: pin 1–2 closed 50 mΩ, pin 3 open; only drives the Q2–Q5 gates (about 0.05–0.12 mA), not the load current |
 | D2–D6 | `LED_GREEN` | green LED diode model, Vf ≈ 2.05 V at 2 mA |
 | Vin1 | built-in DC voltage source 12 V | — |
 | R6–R10 | built-in resistor (value = resistance) | e.g. `4.7k`, `1.5k` |
@@ -840,7 +871,7 @@ barrel jack must never be plugged into a reversed supply.
 | C1, C2 | 2× 10 µF 50 V X7R 1206 | Datasheet Figure 1 / Table 1 and EVM BOM: 2× 10 µF 50 V X7R 1206. 50 V rating gives margin on the 12 V (max 40 V) input. |
 | C3 | 100 nF | Datasheet pin 1 (BST): “A 100nF capacitor is recommended from BST to SW”. |
 | C4 | 200 kΩ | AP64500 pin 4 (RT/CLK): RT = 200 kΩ (±1 %) sets fsw = 500 kHz (450–550 kHz). C4 keeps its old designator but is now a resistor to GND. |
-| R4, C5 | 15.8 kΩ, 2.7 nF | Datasheet Table 1 / Figure 1 COMP network for VOUT = 5.0 V. |
+| R4, C5 | 47 kΩ, 2.2 nF | AP64500 datasheet eq. 17/18 for COUT ≈ 1 mF (3×22 µF + 1000 µF) and IOUT = 5 A; analytic loop check: fc ≈ 2.3–3.6 kHz, phase margin 73–118°. |
 | C6–C8 | 3× 22 µF 25 V X7R 1210 | Datasheet Table 1 / EVM BOM: 3× 22 µF output. 25 V rating instead of the EVM's 16 V for more margin. |
 | C9 | 1000 µF 16 V | *Practice choice:* bulk capacitor for servo current pulses. Not required by the U2 datasheet. 16 V is the next standard rating above the 5 V rail. |
 | C12, C13 | 10 µF + 100 nF | *Practice choice:* local decoupling at U1 pin 19 (EXT_5V), same pattern as the U2 input. The DevKit also has its own caps. |
@@ -848,7 +879,7 @@ barrel jack must never be plugged into a reversed supply.
 | Q1 | IPD50P04P4L11 | Infineon P-FET, −40 V, −50 A, RDS(on) 10.6 mΩ max at Vgs = −10 V, Vgs max +5/−16 V. Datasheet says “intended for reverse battery protection”. Ratings give large margin over 12 V / 2 A. |
 | D1 | BZT52C12 | 12 V zener (Vz 11.4–12.6 V, 500 mW). Clamps Vgs below Q1's 16 V limit. With R1 = 10 kΩ the zener current is ~1.2 mA, power ≈ 14 mW. |
 | F1 | 4 A time-lag SMD 1206 | Simulation gives 1.88 A peak 12 V input current; 4 A time-lag gives about 2× margin and stays below the 5 A adapter rating. SMFS1206P400 is rated 32 V DC (input is 12 V). |
-| J1 | 5.5×2.1 mm barrel jack | Matches the 12 V 5 A adapter plug. |
+| J1 | 5.5×2.1 mm barrel jack (Same Sky PJ-002AH) | Matches the 12 V 5 A adapter plug; footprint `psu_footprints:PJ-002AH_Horizontal` from the datasheet layout. |
 | R5 | 330 Ω | *Practice choice:* WS2812 data-line series resistor, common value in WS2812 designs to reduce ringing and limit fault current. |
 | J2, J3, J4, J5 | 2.54 mm 1×3 headers | Standard headers for the WS2812 strip, the two servos and the UART link to the Raspberry Pi. |
 | J6 | 2.54 mm 2×6 header | *Practice choice:* debug/probe header: all rails, servo PWM and UART at one 2×6 connector (cheap, 2.54 mm jumper wires fit). |

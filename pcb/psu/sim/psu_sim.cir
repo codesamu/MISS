@@ -1,6 +1,12 @@
-* PSU board simulation (rev 3): 12 V in -> SW4 main switch -> AP64501 5 V buck
-* -> 3 load switches (SW1 servos, SW2 ESP32, SW3 WS2812 strip) + 5 status LEDs.
-* Mirrors the rev 2 schematic values. Uses averaged behavioral models in psu_models.lib.
+* PSU board simulation (rev 3 / V3 fixes): 12 V in -> Q1 reverse protection ->
+* Q2 main switch -> AP64500 5 V buck -> Q3/Q4/Q5 load switches + 5 status LEDs.
+* Uses averaged behavioral models in psu_models.lib (not vendor switching models).
+* The four slide switches SW1..SW4 (EG1218, 0.2 A) only pull MOSFET gates to
+* GND; they carry no load current and are not on the load path in this deck.
+* Load path switches are modelled by the MOSFET on-resistances:
+*   Q1, Q2 IPD50P04P4L11ATMA2: 10.6 mOhm max (Vgs = -12 V)
+*   Q3     IPD50P04P4L11ATMA2: 17.2 mOhm (Vgs = -5 V)
+*   Q4, Q5 MMFTP3334K:          105 mOhm  (Vgs = -5 V)
 *
 * Test loads (assumed, change if your real loads differ):
 *   SW1 5V_SERVO: 1.0 A nominal (5 ohm for 2 servos), pulses to 3.0 A (1.67 ohm) at 20..25 ms
@@ -8,7 +14,6 @@
 *   SW3 5V_LED  : 0.5 A constant (10 ohm, WS2812 strip)
 *   Total +5V current (buck output): 1.9 A nominal, 3.9 A peak.
 *   Status LEDs (D2..D6): LED_GREEN model, about 2 mA each.
-*   SW4 (main) drops about 0.1 V at the 1.75 A input peak; SW1..SW3 each 50 mOhm.
 *
 .include psu_models.lib
 .options method=gear reltol=1e-4 abstol=1e-9 vntol=1e-6
@@ -16,12 +21,12 @@
 * 12 V source with a 0.5 ms rise (smooth turn-on)
 Vin1 in_src 0 PWL(0 0 0.5m 12)
 
-* F1 fuse (20 mOhm) + Q1 P-FET on-resistance (15 mOhm)
+* F1 fuse (20 mOhm) + Q1 P-FET reverse-polarity protection (10.6 mOhm)
 Rfuse in_src vin_f 0.02
-Rq1 vin_f vin 0.015
+Rq1 vin_f vin 0.0106
 
-* SW4 main switch: VIN -> VIN_SW (50 mOhm, ON position)
-Xsw4 vin_sw vin nc_sw4 SW_SPDT_KICAD
+* Q2 P-FET main switch (10.6 mOhm, ON: SW4 pulls /MAIN_GATE to GND)
+Rq2 vin vin_sw 0.0106
 
 * Input caps C1, C2: 10 uF / 50 V each, ESR 5 mOhm
 C1 vin_sw n_c1 10u
@@ -29,11 +34,11 @@ Rc1 n_c1 0 0.005
 C2 vin_sw n_c2 10u
 Rc2 n_c2 0 0.005
 
-* U2 AP64501 average model (VIN EN FB SS COMP GND SW OUT)
-Xdut vin_sw vin_sw fb ss comp 0 sw out5 AP64501_AVG
+* U2 AP64500 average model (VIN EN FB RT COMP GND SW OUT)
+Xdut vin_sw vin_sw fb rt comp 0 sw out5 AP64500_AVG
 
-* Soft-start cap C4 = 10 nF
-C4 ss 0 10n
+* C4 = 200 kOhm RT resistor at pin 4 (sets 500 kHz); soft-start is internal (4 ms)
+Rc4 rt 0 200k
 
 * L1 = 3.3 uH, DCR 10 mOhm (0V source Vsen5 measures output current)
 L1 sw n_l1 3.3u
@@ -44,9 +49,9 @@ Vsen5 n_l1b out5 DC 0
 R2 out5 fb 52.3k
 R3 fb 0 10k
 
-* Loop compensation R4 = 15.8 k, C5 = 2.7 nF
-R4 comp comp_rc 15.8k
-C5 comp_rc 0 2.7n
+* Loop compensation R4 = 47 k, C5 = 2.2 nF (AP64500, COUT ~ 1 mF)
+R4 comp comp_rc 47k
+C5 comp_rc 0 2.2n
 
 * Output ceramic caps C6, C7, C8: 22 uF each, ESR 5 mOhm
 C6 out5 n_c6 22u
@@ -70,8 +75,8 @@ Vd3 out5 n_d3a 0
 D3 n_d3a n_d3k LED_GREEN
 R7 n_d3k 0 1.5k
 
-* ---- SW1: servo branch (5V_SERVO, 50 mOhm) ----
-Xsw1 out_servo out5 nc_sw1 SW_SPDT_KICAD
+* ---- Q3: servo branch +5V -> 5V_SERVO (17.2 mOhm, gate pulled low by SW1) ----
+Rq3 out5 out_servo 0.0172
 * D5 "SERVO" on 5V_SERVO, 1.5 k (one LED for both servos)
 Vd5 out_servo n_d5a 0
 D5 n_d5a n_d5k LED_GREEN
@@ -80,8 +85,8 @@ R9 n_d5k 0 1.5k
 Vctl5 ctl5 0 PWL(0 0 19.99m 0 20.00m 1 25.00m 1 25.01m 0)
 Bload5 out_servo 0 I = V(out_servo)/(5.0 - 3.33*V(ctl5))
 
-* ---- SW2: ESP32 branch (5V_ESP) ----
-Xsw2 out_esp out5 nc_sw2 SW_SPDT_KICAD
+* ---- Q4: ESP32 branch +5V -> 5V_ESP (105 mOhm, gate pulled low by SW2) ----
+Rq4 out5 out_esp 0.105
 * ESP32 decoupling C12 (10 uF) + C13 (100 nF)
 C12 out_esp n_c12 10u
 Rc12 n_c12 0 0.01
@@ -94,8 +99,8 @@ R10 n_d6k 0 1.5k
 * 0.4 A steady load (12.5 ohm)
 Bload_esp out_esp 0 I = V(out_esp)/12.5
 
-* ---- SW3: WS2812 strip branch (5V_LED) ----
-Xsw3 out_led out5 nc_sw3 SW_SPDT_KICAD
+* ---- Q5: WS2812 strip branch +5V -> 5V_LED (105 mOhm, gate pulled low by SW3) ----
+Rq5 out5 out_led 0.105
 * D4 "WS" on 5V_LED, 1.5 k
 Vd4 out_led n_d4a 0
 D4 n_d4a n_d4k LED_GREEN
